@@ -289,8 +289,8 @@ function renderExamRoadmap(){
   const track=document.getElementById('examRoadmapTrack');
   if(!track)return;
   const countEl=document.getElementById('examRoadmapCount');
-  const span=Math.max(1,KONKUR_JDN-TODAY_JDN);
-  const konkurDays=Math.max(0,KONKUR_JDN-TODAY_JDN);
+  const span=Math.max(1,konkurJdn()-TODAY_JDN);
+  const konkurDays=Math.max(0,konkurJdn()-TODAY_JDN);
   if(countEl){
     countEl.innerHTML='<button type="button" class="er-add-exam" id="roadmapAddExamBtn">+ افزودن آزمون</button>';
     const addBtn=countEl.querySelector('#roadmapAddExamBtn');
@@ -318,7 +318,7 @@ function renderExamRoadmap(){
   track.innerHTML=`
     <div class="er-dot er-today" style="left:0%"><span class="er-label">امروز</span></div>
     ${dots}
-    <div class="er-dot er-konkur" style="left:100%"><span class="er-label"><b>کنکور</b><small>${fa(konkurDays)} روز</small></span></div>`;
+    <div class="er-dot er-konkur" style="left:100%" title="روز هدف: ${esc(keyLabel(konkurDateKey()))}"><span class="er-label"><b>کنکور</b><small>${fa(konkurDays)} روز</small></span></div>`;
   track.querySelectorAll('.er-exam-dot').forEach(btn=>{
     btn.onclick=()=>openExamDetail(btn.dataset.examId);
   });

@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="css/15-utilities.css">
 <link rel="stylesheet" href="css/16-auth.css">
 <link rel="stylesheet" href="css/17-volume-planner.css">
+<link rel="stylesheet" href="css/18-plan-redesign.css">
 </head>
 <body>
   <div class="app">
@@ -151,21 +152,18 @@
         <button class="seg-btn" data-view="phases">هفتگی</button>
         <button class="seg-btn active" data-view="timeline">تایم لاین</button>
         <button class="seg-btn" data-view="subjects">مبحثی</button>
-        <button class="seg-btn" data-view="pool">استخر</button>
+        <button class="seg-btn plan-menu-btn" id="planMenuBtn" type="button" data-drop-pool aria-label="استخر بازه‌ها" aria-controls="planDrawer" aria-expanded="false">
+          <svg class="env" viewBox="0 0 34 30" width="26" height="23" aria-hidden="true">
+            <rect class="env-paper" x="9" y="9" width="16" height="12" rx="2"/>
+            <rect class="env-body" x="3" y="10.5" width="28" height="17" rx="3.5"/>
+            <path class="env-flap" d="M4.5 12 L17 20.5 L29.5 12"/>
+          </svg>
+          <span class="pm-txt">استخر</span>
+          <span class="pm-badge" id="planMenuBadge"></span>
+        </button>
       </div>
       <div class="plan-layout">
         <aside class="plan-side">
-          <div class="plan-pool-section">
-            <div class="pool-bar-header">
-              <span class="pbh-icon">📦</span>
-              <span class="pbh-title">استخر بازه‌ها</span>
-              <button class="pbh-toggle" id="planPoolToggle" type="button" aria-label="نمایش استخر بازهها">⌄</button>
-              <span class="pbh-count" id="planPoolCount"></span>
-              <button class="pbh-add" id="planAddBtn">+ بازه جدید</button>
-            </div>
-            <div id="planPool"></div>
-          </div>
-
           <div class="card calendar-card" id="planCalendarCard">
             <div class="cal-head">
               <button class="cal-nav-btn" id="planCalPrev">‹</button>
@@ -180,24 +178,54 @@
 
         <main class="plan-main" id="planMain"></main>
 
-        <div class="plan-extra-view" id="planPoolView">
-          <div class="card">
-            <div class="card-title mb-10">🎯 آزمون‌ها</div>
-            <div id="planExamPicker"></div>
-          </div>
-
-          <div class="card topic-card" id="planTopicSetupCard">
-            <button class="topic-summary" type="button" id="planTopicToggle">
-              <span class="ts-icon">📚</span>
-              <span class="ts-title">موضوعات آزمون</span>
-              <span class="ts-hint" id="planTopicHint"></span>
-              <span class="ts-chevron">▼</span>
-            </button>
-            <div id="planTopicSetup"></div>
-          </div>
-        </div>
       </div>
     </section>
+    <!-- ===== PLAN DRAWER (همبرگر منو: استخر بازه‌ها + استخر آزمون) ===== -->
+    <div id="planDrawerRoot">
+      <div class="pd-backdrop" id="planDrawerBackdrop"></div>
+      <aside class="plan-drawer" id="planDrawer" data-page="list" aria-hidden="true" aria-label="استخر بازه‌ها">
+        <div class="pd-head">
+          <div class="pd-title"><span class="pd-title-ico" id="pdTitleIco">📦</span><span id="pdTitle">استخر بازه‌ها</span><span class="pd-count" id="planPoolCount"></span></div>
+          <button class="pd-icon-btn" id="planDrawerClose" type="button" aria-label="بستن">✕</button>
+        </div>
+
+        <div class="pd-pages">
+          <section class="pd-page" id="pdPageList">
+            <div class="pd-toolbar">
+              <span class="pd-summary" id="pdSummary"></span>
+              <button class="pd-add" id="planAddBtn" type="button">+ بازه جدید</button>
+            </div>
+            <div class="pd-tip">بازه را نگه دار و روی برنامه بکش؛ منو خودش بسته می‌شود. اگر بیرون از برنامه رها کنی، بازه به همین‌جا برمی‌گردد.</div>
+            <div class="pd-body"><div id="planPool"></div></div>
+          </section>
+        </div>
+
+        <div class="pd-foot">
+          <button class="pd-foot-btn" id="planExamPoolBtn" type="button">
+            <span class="pf-ico" id="pfIco">🎯</span>
+            <span class="pf-txt"><b id="pfTitle">استخر آزمون</b><small id="pfSub">ورود به بخش ساخت بازه از روی مباحث آزمون</small></span>
+            <span class="pf-arrow" id="pfArrow">›</span>
+          </button>
+        </div>
+      </aside>
+      <section class="ep-screen" id="examPoolScreen" aria-hidden="true" aria-label="استخر آزمون">
+        <header class="ep-head">
+          <button class="pd-icon-btn" id="examPoolBack" type="button" aria-label="بازگشت">→</button>
+          <div class="ep-title"><b>🎯 استخر آزمون</b><span>تعیین بازه‌های موردنیاز هر مبحث بر اساس آزمون</span></div>
+          <button class="ep-pool-btn" id="epPoolBtn" type="button">📦 <span>استخر بازه‌ها</span><i id="epPoolCount"></i></button>
+        </header>
+        <div class="ep-body">
+          <aside class="ep-exams">
+            <div class="pd-section-title"><span>۱. آزمون را انتخاب کن</span></div>
+            <div id="planExamPicker"></div>
+          </aside>
+          <main class="ep-topics" id="planTopicSetupCard">
+            <div class="pd-section-title"><span>۲. تعداد بازهٔ هر مبحث</span><span class="pd-pill" id="planTopicHint"></span></div>
+            <div id="planTopicSetup"></div>
+          </main>
+        </div>
+      </section>
+    </div>
     <!-- ===== ACTIVITY ===== -->
     <section class="view" id="view-activity">
       <div class="activity-layout" id="activityLayout">
@@ -570,6 +598,8 @@
                 <span class="profile-meta-divider">•</span>
                 <span id="profileDisplayGrade">پایه: دوازدهم</span>
                 <span class="profile-meta-divider">•</span>
+                <span id="profileHeroKonkurDate">هدف: —</span>
+                <span class="profile-meta-divider">•</span>
                 <span class="profile-phone" id="profileHeroPhone">شماره متصل نشده</span>
               </div>
             </div>
@@ -608,6 +638,12 @@
                   <option value="یازدهم">یازدهم</option>
                   <option value="دوازدهم">دوازدهم</option>
                 </select>
+              </div>
+              <div class="profile-field profile-field-wide">
+                <label class="lbl mt-0" for="setKonkurDateBtn">روز هدف کنکور</label>
+                <button class="input text-right cursor-pointer" id="setKonkurDateBtn" type="button">—</button>
+                <input type="hidden" id="setKonkurDate" value="">
+                <small class="profile-field-hint" id="konkurDateHint"></small>
               </div>
             </div>
             <div class="muted mt-10 fs-10h lh-175 text-amber" id="profileFieldHint"></div>

@@ -128,7 +128,7 @@ function renderExamDashChart(){
 
 /* ============ مسیر تا کنکور ============ */
 function dashboardRoadmapData(){
-  const daysLeft=Math.max(0,KONKUR_JDN-TODAY_JDN);
+  const daysLeft=Math.max(0,konkurJdn()-TODAY_JDN);
   const exams=state.exams
     .map(e=>({id:e.id,name:String(e.name||'آزمون'),jdn:jdnFromKey(e.date)}))
     .filter(e=>e.jdn>=TODAY_JDN)
@@ -144,7 +144,7 @@ function renderDashboardRoadmap(){
   const count=document.getElementById('dashRoadmapCount');
   if(count)count.textContent=`${fa(data.daysLeft)} روز مانده`;
   const colors=['#a78bfa','#22d3ee','#34d399','#fbbf24','#fb7185','#60a5fa'];
-  const span=Math.max(1,KONKUR_JDN-TODAY_JDN);
+  const span=Math.max(1,konkurJdn()-TODAY_JDN);
   let prev=5;
   const dots=data.exams.map((e,i)=>{
     const ratio=Math.min(1,Math.max(0,(e.jdn-TODAY_JDN)/span));
@@ -153,7 +153,7 @@ function renderDashboardRoadmap(){
     const nearest=i===0;
     return`<button type="button" class="er-dot er-exam-dot${nearest?' nearest':''}" style="left:${pos}%;--dot:${colors[i%colors.length]}" data-exam-id="${esc(e.id)}" title="${esc(e.name)} — ${fa(e.days)} روز"><span class="er-label"><b>${esc(e.name)}</b><small>${fa(e.days)} روز تا آزمون</small></span></button>`;
   }).join('');
-  track.innerHTML=`<div class="er-dot er-today" style="left:0%"><span class="er-label">امروز</span></div>${dots}<div class="er-dot er-konkur" style="left:100%"><span class="er-label"><b>کنکور</b><small>${fa(data.daysLeft)} روز</small></span></div>`;
+  track.innerHTML=`<div class="er-dot er-today" style="left:0%"><span class="er-label">امروز</span></div>${dots}<div class="er-dot er-konkur" style="left:100%" title="روز هدف: ${esc(keyLabel(konkurDateKey()))}"><span class="er-label"><b>کنکور</b><small>${fa(data.daysLeft)} روز</small></span></div>`;
   track.querySelectorAll('.er-exam-dot').forEach(btn=>{
     btn.onclick=()=>{ if(typeof openExamDetail==='function') openExamDetail(btn.dataset.examId); };
   });
@@ -164,7 +164,7 @@ function collectDashboardSnapshot(){
   const dayKey=jKey(d2j(dashDay));
   const dActs=dayActs(dayKey);const wActs=weekActs(dashDay);
   const dayMin=sumMinutes(dActs);const weekMin=sumMinutes(wActs);
-  const daysLeft=Math.max(0,KONKUR_JDN-dashDay);
+  const daysLeft=Math.max(0,konkurJdn()-dashDay);
   const isToday=dashDay===TODAY_JDN;
   const dj=d2j(dashDay);
   const goalHours=state.settings.goalHours||40;
@@ -344,7 +344,7 @@ function getReportData(kind,anchor){
     per,perTest,startMin,endMin,
     subtitle:kind==='day'?dayLabel(anchor):weekLabel(anchor),
     title:kind==='day'?'گزارش روز':'گزارش هفته',
-    daysLeft:Math.max(0,KONKUR_JDN-anchor),
+    daysLeft:Math.max(0,konkurJdn()-anchor),
     anchor,
     acts:actsWithTime,
     allActs:acts,
@@ -355,7 +355,7 @@ function getReportData(kind,anchor){
 function reportCardHTML(d){
   const rows=d.per.length?d.per.map((p)=>`<div class="rc-row"><div class="n" style="color:${p.color}">${esc(p.name)}</div><div class="t"><div class="f" style="width:${p.pct}%;background:linear-gradient(90deg,${p.color},${p.color}88)"></div></div><div class="v">${fa(p.pct)}٪</div></div>`).join(''):'<div class="muted report-empty">داده‌ای ثبت نشده</div>';
   const leftLabel=d.kind==='day'?`${fa(d.daysLeft)} روز مانده`:`${fa(Math.ceil(d.daysLeft/7))} هفته مانده`;
-  return`<div class="report-card"><div class="rc-head"><div class="rc-title">${d.title}</div><div class="rc-sub">${d.subtitle}</div></div><div class="rc-stats"><div class="rc-stat"><b>${hmTotalStr(d.totalMin)}</b><span>ساعت مطالعه</span></div><div class="rc-stat"><b>${fa(d.testTotal)}</b><span>تست زده</span></div><div class="rc-stat"><b>${fa(d.testPct)}٪</b><span>درصد تست</span></div></div>${rows}<div class="report-footline">کنکور ۱۴۰۶ • ۱۱ تیر — ${leftLabel}</div><div class="report-madeby">Made by MH.Mahdipanah</div></div>`;
+  return`<div class="report-card"><div class="rc-head"><div class="rc-title">${d.title}</div><div class="rc-sub">${d.subtitle}</div></div><div class="rc-stats"><div class="rc-stat"><b>${hmTotalStr(d.totalMin)}</b><span>ساعت مطالعه</span></div><div class="rc-stat"><b>${fa(d.testTotal)}</b><span>تست زده</span></div><div class="rc-stat"><b>${fa(d.testPct)}٪</b><span>درصد تست</span></div></div>${rows}<div class="report-footline">${konkurFootLabel()} — ${leftLabel}</div><div class="report-madeby">Made by MH.Mahdipanah</div></div>`;
 }
 
 function renderReportToggles(){
@@ -1352,7 +1352,7 @@ function drawReportFooter(x,W,pad,H,d){
   else{const weeksLeft=Math.ceil(d.daysLeft/7);x.fillText(`${fa(weeksLeft)} هفته تا کنکور`,W/2,H-155);}
   x.fillStyle='rgba(255,255,255,.4)';
   x.font='500 22px Vazirmatn, Tahoma, sans-serif';
-  x.fillText('کنکور ۱۴۰۶  •  ۱۱ تیر',W/2,H-110);
+  x.fillText(konkurFootLabel(),W/2,H-110);
   x.fillStyle='rgba(255,255,255,.32)';
   x.font='600 20px Vazirmatn, Tahoma, sans-serif';
   x.fillText('Made by MH.Mahdipanah',W/2,H-55);

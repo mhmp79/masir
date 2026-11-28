@@ -96,6 +96,30 @@ function updateHomeSyncState(){
   el.textContent=loggedIn?'همگامسازی فعال':'برای همگامسازی وارد شوید';
 }
 /* ============ PROFILE ============ */
+function konkurDateForProfileGrade(grade){
+  return konkurOverrideKey(state.profile||{},grade)||defaultKonkurKeyForGrade(grade);
+}
+function updateKonkurDateHint(){
+  const hint=document.getElementById('konkurDateHint');
+  const gradeEl=document.getElementById('setGrade');
+  if(!hint)return;
+  const grade=gradeEl?gradeEl.value:(state.profile&&state.profile.grade)||'دوازدهم';
+  const keyEl=document.getElementById('setKonkurDate');
+  const key=normalizeKonkurKey(keyEl?keyEl.value:konkurDateForProfileGrade(grade),grade);
+  hint.textContent=key===defaultKonkurKeyForGrade(grade)
+    ? `پیشفرض پایهٔ ${grade} است؛ میتوانی آنرا تغییر دهی.`
+    : `تاریخ دلخواه پایهٔ ${grade} ذخیره خواهد شد.`;
+}
+function syncKonkurDateUI(){
+  const gradeEl=document.getElementById('setGrade');
+  const grade=gradeEl?gradeEl.value:(state.profile&&state.profile.grade)||'دوازدهم';
+  const key=konkurDateForProfileGrade(grade);
+  const keyEl=document.getElementById('setKonkurDate');
+  const btn=document.getElementById('setKonkurDateBtn');
+  if(keyEl)keyEl.value=key;
+  if(btn)btn.textContent=keyLabel(key);
+  updateKonkurDateHint();
+}
 function renderProfileSection(){
   const p = state.profile || {};
   const displayNameEl = document.getElementById('profileDisplayName');
@@ -104,10 +128,13 @@ function renderProfileSection(){
   const badgeEl = document.getElementById('accountProfileBadge');
   const displayFieldEl = document.getElementById('profileDisplayField');
   const displayGradeEl = document.getElementById('profileDisplayGrade');
+  const heroKonkurEl = document.getElementById('profileHeroKonkurDate');
   const fnEl = document.getElementById('setFirstName');
   const lnEl = document.getElementById('setLastName');
   const fEl = document.getElementById('setField');
   const gEl = document.getElementById('setGrade');
+  const konkurDateEl = document.getElementById('setKonkurDate');
+  const konkurBtn = document.getElementById('setKonkurDateBtn');
   const fullName = [p.firstName,p.lastName].filter(Boolean).join(' ');
   if(displayNameEl) displayNameEl.textContent = fullName || 'نام ثبت نشده';
   if(heroNameEl) heroNameEl.textContent = fullName || 'نام ثبت نشده';
@@ -127,10 +154,12 @@ function renderProfileSection(){
   }
   if(displayFieldEl) displayFieldEl.textContent = `رشته: ${p.field || 'تجربی'}`;
   if(displayGradeEl) displayGradeEl.textContent = `پایه: ${p.grade || 'دوازدهم'}`;
+  if(heroKonkurEl) heroKonkurEl.textContent = `هدف: ${keyLabel(konkurDateForProfileGrade(p.grade||'دوازدهم'))}`;
   if(fnEl) fnEl.value = p.firstName || '';
   if(lnEl) lnEl.value = p.lastName || '';
   if(fEl) fEl.value = p.field || 'تجربی';
   if(gEl) gEl.value = p.grade || 'دوازدهم';
+  syncKonkurDateUI();
   updateProfileHint();
   try{ if(typeof renderSyncUI==='function') renderSyncUI(); }catch(e){}
 }
@@ -166,7 +195,22 @@ function updateProfileHint(){
 const _setFieldEl = document.getElementById('setField');
 if(_setFieldEl) _setFieldEl.onchange = updateProfileHint;
 const _setGradeEl = document.getElementById('setGrade');
-if(_setGradeEl) _setGradeEl.onchange = updateProfileHint;
+if(_setGradeEl) _setGradeEl.onchange = () => { syncKonkurDateUI(); updateProfileHint(); };
+const _konkurDateBtn = document.getElementById('setKonkurDateBtn');
+if(_konkurDateBtn) _konkurDateBtn.onclick = () => {
+  const keyEl=document.getElementById('setKonkurDate');
+  const initialKey=normalizeKonkurKey(keyEl?keyEl.value:'',_setGradeEl?_setGradeEl.value:'دوازدهم');
+  openJalaliDatePicker({
+    title:'روز هدف کنکور',
+    initialKey,
+    onPick:(key)=>{
+      const picked=normalizeKonkurKey(key,_setGradeEl?_setGradeEl.value:'دوازدهم');
+      if(keyEl)keyEl.value=picked;
+      _konkurDateBtn.textContent=keyLabel(picked);
+      updateKonkurDateHint();
+    }
+  });
+};
 
 const _saveProfileBtn = document.getElementById('saveProfileBtn');
 if(_saveProfileBtn) _saveProfileBtn.onclick = () => {
@@ -174,6 +218,13 @@ if(_saveProfileBtn) _saveProfileBtn.onclick = () => {
   const lastName  = (document.getElementById('setLastName').value || '').trim().slice(0, 40);
   const field     = document.getElementById('setField').value;
   const grade     = document.getElementById('setGrade').value;
+  const konkurDateEl=document.getElementById('setKonkurDate');
+  const pickedKonkurDate=normalizeKonkurKey(konkurDateEl?konkurDateEl.value:'',grade);
+  const defaultKonkurDate=defaultKonkurKeyForGrade(grade);
+  const konkurDate=pickedKonkurDate&&pickedKonkurDate!==defaultKonkurDate?pickedKonkurDate:defaultKonkurDate;
+  const konkurDateOverrides={...((state.profile&&state.profile.konkurDateOverrides)||{})};
+  if(konkurDate===defaultKonkurDate)delete konkurDateOverrides[grade];
+  else konkurDateOverrides[grade]=konkurDate;
   const currentField = (state.profile && state.profile.field) || 'تجربی';
   const currentGrade = (state.profile && state.profile.grade) || 'دوازدهم';
   
@@ -193,7 +244,8 @@ if(_saveProfileBtn) _saveProfileBtn.onclick = () => {
   state.profile = {
     id: state.profile.id || '',
     role:'student',
-    firstName, lastName, field, grade
+    firstName, lastName, field, grade,
+    konkurDate, konkurDateGrade:grade, konkurDateOverrides
   };
   if(field!==currentField||grade!==currentGrade){
     applyFieldChange(field,{grade,preserveExisting:field===currentField});
@@ -201,6 +253,7 @@ if(_saveProfileBtn) _saveProfileBtn.onclick = () => {
     save();
   }
   toast('پروفایل ذخیره شد ✓');
+  try{ refreshKonkurOutputs(); }catch(e){ console.warn('[settings] profile refresh failed:',e); }
   renderProfileSection();
   try{ renderSubjectManager(); }catch(e){}
   try{ renderSettingsPanel(); }catch(e){}

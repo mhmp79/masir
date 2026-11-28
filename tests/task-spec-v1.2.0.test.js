@@ -834,8 +834,8 @@ test('CLARIFIED: comprehensive filters live in the analysis sidebar', () => {
 
 test('REWORK: service worker cache bypasses the API and has the current release version', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes('konkur-shell-v1-0-9-5-r55'), 'cache name must match the UI redesign release');
-  assert.ok(!sw.includes('konkur-shell-v1-0-9-5-r44'), 'the previous cache name must be gone');
+  assert.ok(sw.includes('konkur-shell-v1-0-9-5-r56'), 'cache name must match the current release');
+  assert.ok(!sw.includes('konkur-shell-v1-0-9-5-r55'), 'the previous cache name must be gone');
   assert.ok(sw.includes("url.origin !== self.location.origin"), 'external origins must bypass the cache');
   assert.ok(/url\.pathname\.(?:startsWith\('\/api\/'\)|indexOf\('\/api\/'\)\s*===\s*0)/.test(sw),
     'same-origin /api/ requests must bypass the cache');

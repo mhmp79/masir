@@ -30,7 +30,44 @@ const NOW=new Date();
 const TODAY_JDN=g2d(NOW.getFullYear(),NOW.getMonth()+1,NOW.getDate());
 const TODAY_J=d2j(TODAY_JDN);
 const TODAY_KEY=jKey(TODAY_J);
-const KONKUR_JDN=j2d(1406,4,11);
+/* روز هدف کنکور بر اساس پایهٔ کاربر قابل تنظیم است. مقدار پیشفرض هر پایه
+   در DEFAULT_KONKUR_KEYS نگه داشته میشود و کاربر میتواند آنرا در پروفایل
+   با سلکتور تاریخ شمسی تغییر دهد. */
+const DEFAULT_KONKUR_KEYS=Object.freeze({
+  'دهم':'1408/04/13',
+  'یازدهم':'1407/04/10',
+  'دوازدهم':'1406/04/11'
+});
+function defaultKonkurKeyForGrade(grade){
+  return DEFAULT_KONKUR_KEYS[grade]||DEFAULT_KONKUR_KEYS['دوازدهم'];
+}
+function normalizeKonkurKey(value,grade){
+  const raw=String(value==null?'':value).trim();
+  const match=/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(raw);
+  if(match){
+    const jy=+match[1],jm=+match[2],jd=+match[3];
+    if(jy>=1300&&jy<=1500&&jm>=1&&jm<=12&&jd>=1&&jd<=jMonthLength(jy,jm)){
+      return keyOf(jy,jm,jd);
+    }
+  }
+  return defaultKonkurKeyForGrade(grade);
+}
+function konkurOverrideKey(profile,grade){
+  const overrides=profile&&profile.konkurDateOverrides;
+  if(!overrides||typeof overrides!=='object'||Array.isArray(overrides))return '';
+  const candidate=normalizeKonkurKey(overrides[grade],grade);
+  return candidate===defaultKonkurKeyForGrade(grade)?'':candidate;
+}
+function konkurDateKey(){
+  const p=(typeof state!=='undefined'&&state&&state.profile)?state.profile:null;
+  const grade=p&&p.grade||'دوازدهم';
+  return konkurOverrideKey(p,grade)||normalizeKonkurKey(p?p.konkurDate:'',grade);
+}
+function konkurJdn(){ return jdnFromKey(konkurDateKey()); }
+function konkurFootLabel(){
+  const j=parseKey(konkurDateKey());
+  return `کنکور ${fa(j.jy)} • ${fa(j.jd)} ${MONTHS[j.jm-1]}`;
+}
 const FA_DIGITS='۰۱۲۳۴۵۶۷۸۹';
 const fa=(n)=>String(n).replace(/\d/g,(d)=>FA_DIGITS[+d]);
 const esc=(s)=>String(s==null?'':s).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -66,18 +103,41 @@ const FIELDS = ['تجربی', 'ریاضی', 'انسانی'];
 const PROFILE_GRADES = ['دهم', 'یازدهم', 'دوازدهم'];
 
 function defaultProfile() {
-  return { id: '', role: 'student', firstName: '', lastName: '', field: 'تجربی', grade: 'دوازدهم' };
+  return {
+    id: '', role: 'student', firstName: '', lastName: '',
+    field: 'تجربی', grade: 'دوازدهم',
+    konkurDate: DEFAULT_KONKUR_KEYS['دوازدهم'],
+    konkurDateGrade: 'دوازدهم',
+    konkurDateOverrides: {}
+  };
 }
 
 function normalizeProfile(p) {
   if (!p || typeof p !== 'object') return defaultProfile();
+  const grade=PROFILE_GRADES.includes(p.grade) ? p.grade : 'دوازدهم';
+  const rawOverrides=p.konkurDateOverrides;
+  const konkurDateOverrides={};
+  if(rawOverrides&&typeof rawOverrides==='object'&&!Array.isArray(rawOverrides)){
+    PROFILE_GRADES.forEach(g=>{
+      const valid=normalizeKonkurKey(rawOverrides[g],g);
+      if(valid&&valid!==defaultKonkurKeyForGrade(g))konkurDateOverrides[g]=valid;
+    });
+  }
+  /* پروفایلهای قدیمی فقط یک تاریخ داشتند؛ آنرا به عنوان تاریخ همان پایه حفظ میکنیم. */
+  const legacyKey=p.konkurDateGrade?'':normalizeKonkurKey(p.konkurDate,grade);
+  if(legacyKey&&legacyKey!==defaultKonkurKeyForGrade(grade))konkurDateOverrides[grade]=legacyKey;
+  const currentKey=p.konkurDateGrade&&p.konkurDateGrade!==grade?'':normalizeKonkurKey(p.konkurDate,grade);
+  const activeKey=konkurDateOverrides[grade]||currentKey||defaultKonkurKeyForGrade(grade);
   return {
     id: String(p.id || ''),
     role: 'student',
     firstName: String(p.firstName || '').trim().slice(0, 40),
     lastName: String(p.lastName || '').trim().slice(0, 40),
     field: FIELDS.includes(p.field) ? p.field : 'تجربی',
-    grade: PROFILE_GRADES.includes(p.grade) ? p.grade : 'دوازدهم'
+    grade,
+    konkurDate: activeKey,
+    konkurDateGrade: grade,
+    konkurDateOverrides
   };
 }
 
@@ -88,6 +148,18 @@ function profileLabel() {
   if (p.grade) parts.push(p.grade);
   if (p.field) parts.push(p.field);
   return parts.join(' • ') || 'مسیر';
+}
+
+/* تمام خروجیهایی که از روز کنکور مشتق میشوند را پس از تغییر پروفایل تازه میکند. */
+function refreshKonkurOutputs(){
+  const renderers=['renderDashboard','renderPlanCalendar','renderActivityHeader',
+    'renderExamSection','renderOverview','renderWeeklyReport','renderDayReportPreview',
+    'renderWidgetsPreview'];
+  renderers.forEach(name=>{
+    try{
+      if(typeof window!=='undefined'&&typeof window[name]==='function')window[name]();
+    }catch(error){ console.warn('[core] '+name+' refresh failed:',error); }
+  });
 }
 
 const FIELD_SPECIALIZED_SUBJECTS_BY_GRADE = {
@@ -2227,6 +2299,8 @@ function updateContextButton(viewName){
 }
 
 function switchView(name){
+  if(typeof closePlanDrawer==='function')closePlanDrawer();
+  if(typeof closeExamPoolScreen==='function')closeExamPoolScreen();
   if(name === 'class'){
     if(state.settings.hideClasses){ toast('بخش کلاس‌ها مخفی است'); return; }
     if(typeof setOverviewTab==='function')setOverviewTab('class');

@@ -249,6 +249,10 @@
 .profile-field{min-width:0;padding:11px;border:1px solid rgba(255,255,255,.07);border-radius:12px;background:rgba(255,255,255,.025)}
 .profile-field .lbl{margin-bottom:6px}
 .profile-field .input{margin:0}
+.profile-field-wide{grid-column:1 / -1}
+.profile-field-hint{display:block;margin-top:6px;font-size:9.5px;line-height:1.6;color:var(--muted)}
+#setKonkurDateBtn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-weight:700}
+#setKonkurDateBtn::after{content:'📅';font-size:12px;opacity:.8}
 .account-profile-card #profileFieldHint{padding:9px 11px;border-radius:9px;background:rgba(234,179,8,.07)}
 .profile-edit-actions{display:flex;align-items:center;gap:8px;margin-top:14px}
 .account-profile-card #saveProfileBtn{min-width:150px}

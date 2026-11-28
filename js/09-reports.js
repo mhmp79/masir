@@ -404,7 +404,7 @@ async function generateWeeklyReportCanvas(){
 
   cx.fillStyle='#22d3ee';
   cx.font='700 24px Vazirmatn, Tahoma, sans-serif';
-  cx.fillText(`${fa(Math.max(0,KONKUR_JDN-wrAnchor))} روز تا کنکور`, R, pad+198);
+  cx.fillText(`${fa(Math.max(0,konkurJdn()-wrAnchor))} روز تا کنکور`, R, pad+198);
 
   cx.fillStyle='rgba(34,211,238,.85)';
   cx.font='700 22px Vazirmatn, Tahoma, sans-serif';

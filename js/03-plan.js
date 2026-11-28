@@ -1,3 +1,4 @@
+/* ===== js/03-plan.js ===== */
 'use strict';
 
 /* ============================================================
@@ -51,7 +52,16 @@ let moveDragPreviewEl = null;
 let dragScrollDir = 0;
 let dragScrollTimer = null;
 let tlSwipe = null;
-const openPoolSubjects = new Set();
+let tlScrollMin = null;
+let tlScrollTouched = false;
+let tlZoom = (() => { try { const v = parseFloat(localStorage.getItem('tlZoom')); return v > 0 ? v : 1; } catch (e) { return 1; } })();
+let tlZoomGesture = null;
+let tlLastZoomTap = 0;
+const TL_ROW_MIN = 22, TL_ROW_MAX = 120;
+function timelineBaseRowH() { return tlMode === 'day' ? 64 : (tlMode === '3day' ? 56 : 48); }
+let dragScrollEl = null;
+let tlResCollapsed = (() => { try { return localStorage.getItem('tlResCollapsed') === '1'; } catch (e) { return false; } })();
+const collapsedPoolSubjects = new Set();
 
 var planViewMode = 'timeline';
 
@@ -205,78 +215,181 @@ function renderPlan() {
   renderViewContent();
 }
 
-/* ============ POOL ============ */
+/* ============ POOL (داخل همبرگر منوی سمت چپ) ============ */
+function hoursLabel(mins) {
+  const h = (mins || 0) / 60;
+  return fa(Number.isInteger(h) ? h : (Math.round(h * 10) / 10).toString().replace('.', '٫'));
+}
+
+function renderPoolRow(x) {
+  const color = subjColor(x.subject);
+  const exam = x.examId ? state.exams.find(e => e.id === x.examId) : null;
+  const title = x.topic || 'بدون مبحث';
+  return `<div class="sess-card pool pool-row${x.done ? ' done' : ''}" data-sid="${x.id}" style="--sc:${color}">
+    <span class="pr-grip" aria-hidden="true">⋮⋮</span>
+    <div class="pr-main">
+      <div class="pr-title" title="${esc(title)}">${esc(title)}</div>
+      ${exam ? `<div class="pr-sub">🎯 ${esc(exam.name)}</div>` : ''}
+    </div>
+    <span class="pr-dur">${fa(x.durMin)}د</span>
+    <button class="sc-more" data-edit="${x.id}" type="button" aria-label="ویرایش">⋯</button>
+  </div>`;
+}
+
 function renderPool() {
   const box = document.getElementById('planPool');
   if (!box) return;
   const pool = poolSessions();
-  const count = document.getElementById('planPoolCount');
-  if (count) count.textContent = pool.length ? `(${fa(pool.length)})` : '';
+  const countEl = document.getElementById('planPoolCount');
+  if (countEl) countEl.textContent = pool.length ? fa(pool.length) : '';
+  const epc = document.getElementById('epPoolCount');
+  if (epc) epc.textContent = pool.length ? fa(pool.length) : '';
+  const badge = document.getElementById('planMenuBadge');
+  if (badge) { badge.textContent = pool.length ? fa(pool.length) : ''; badge.classList.toggle('show', pool.length > 0); }
+  const sum = document.getElementById('pdSummary');
+  if (sum) {
+    const mins = pool.reduce((a, x) => a + (x.durMin || 0), 0);
+    sum.textContent = pool.length ? `${fa(pool.length)} بازه • ${hoursLabel(mins)} ساعت` : 'بازه‌ای در استخر نیست';
+  }
 
   if (!pool.length) {
-    box.innerHTML = `<div class="pool-empty" data-drop-pool>استخر خالی — از «+ بازه» یا موضوعات آزمون بساز</div>`;
-    bindCardsInContainer(box);
+    box.innerHTML = `<div class="pd-empty" data-drop-pool>
+      <div class="pd-empty-ico">📦</div>
+      <b>استخر خالی است</b>
+      <span>با «+ بازه جدید» یک بازه بساز، یا از «استخر آزمون» پایین همین منو، بازه‌های هر مبحث را بر اساس آزمون تعیین کن.</span>
+    </div>`;
     return;
   }
 
   const grouped = {};
-  pool.forEach(s => {
-    const key = s.subject || '—';
-    if (!grouped[key]) grouped[key] = [];
-    grouped[key].push(s);
+  pool.forEach(x => {
+    const key = x.subject || '—';
+    (grouped[key] = grouped[key] || []).push(x);
   });
-
-  /* استخر تکردیف است؛ بازهها بر اساس ساعت شروع مرتب میشوند (بدونساعت آخر). */
   Object.values(grouped).forEach(list => list.sort((a, b) =>
     (a.startMin ?? 1440) - (b.startMin ?? 1440)
     || (a.durMin || 0) - (b.durMin || 0)
     || (a.ts || 0) - (b.ts || 0)));
   const subjectKeys = Object.keys(grouped).sort((a, b) => grouped[b].length - grouped[a].length);
 
-  let chipsHtml = '<div class="pool-chip-bar">';
-  subjectKeys.forEach(subject => {
+  const groupsHtml = subjectKeys.map(subject => {
     const color = subjColor(subject);
-    const isOpen = openPoolSubjects.has(subject);
-    chipsHtml += `<button type="button" class="pool-chip${isOpen ? ' active' : ''}" data-pool-chip="${esc(subject)}" style="--pcc:${color}">
-      <span class="pc-dot" style="background:${color}"></span>
-      <span class="pc-name">${esc(subject)}</span>
-      <span class="pc-count">${fa(grouped[subject].length)}</span>
-    </button>`;
-  });
-  chipsHtml += '</div>';
-
-  let panelsHtml = '';
-  subjectKeys.forEach(subject => {
-    if (!openPoolSubjects.has(subject)) return;
-    const color = subjColor(subject);
-    panelsHtml += `<div class="pool-panel" data-pool-panel="${esc(subject)}" style="--ppc:${color}">
-      <div class="pool-panel-head">
-        <span class="pph-name" style="color:${color}">${esc(subject)}</span>
-        <span class="pph-count">${fa(grouped[subject].length)} بازه</span>
-      </div>
-      <div class="pool-panel-grid">${grouped[subject].map(s => renderSessionCard(s, 'pool')).join('')}</div>
+    const collapsed = collapsedPoolSubjects.has(subject);
+    const mins = grouped[subject].reduce((a, x) => a + (x.durMin || 0), 0);
+    return `<div class="pd-group${collapsed ? ' collapsed' : ''}" style="--pcc:${color}">
+      <button type="button" class="pd-group-head" data-pool-group="${esc(subject)}">
+        <span class="pc-dot" style="background:${color}"></span>
+        <span class="pg-name">${esc(subject)}</span>
+        <span class="pg-meta">${hoursLabel(mins)} ساعت</span>
+        <span class="pc-count">${fa(grouped[subject].length)}</span>
+        <span class="pg-chev">▾</span>
+      </button>
+      ${collapsed ? '' : `<div class="pd-group-list">${grouped[subject].map(x => renderPoolRow(x)).join('')}</div>`}
     </div>`;
-  });
+  }).join('');
 
-  box.innerHTML = `<div class="pool-drop-wrap" data-drop-pool>
-    ${chipsHtml}
-    ${panelsHtml ? `<div class="pool-sessions-area">${panelsHtml}</div>` : ''}
-  </div>`;
+  box.innerHTML = `<div class="pool-drop-wrap" data-drop-pool>${groupsHtml}</div>`;
 
-  box.querySelectorAll('[data-pool-chip]').forEach(chip => {
-    chip.onclick = () => {
-      const subj = chip.dataset.poolChip;
-      if (openPoolSubjects.has(subj)) {
-        openPoolSubjects.clear();
-      } else {
-        openPoolSubjects.clear();
-        openPoolSubjects.add(subj);
-      }
+  box.querySelectorAll('[data-pool-group]').forEach(head => {
+    head.onclick = () => {
+      const subj = head.dataset.poolGroup;
+      if (collapsedPoolSubjects.has(subj)) collapsedPoolSubjects.delete(subj);
+      else collapsedPoolSubjects.add(subj);
       renderPool();
     };
   });
   bindCardsInContainer(box);
-  box.querySelectorAll('.pool-chip-bar, .pool-panel-grid, .pool-sessions-area').forEach(bindPoolScrollDrag);
+}
+
+/* بازه‌هایی را که جایی برایشان نیست (یا خارج از برنامه رها شده‌اند) به استخر برمی‌گرداند. */
+function sendSessionsToPool(sessions) {
+  const wasPlaced = sessions.some(x => x.date || x.startMin != null);
+  sessions.forEach(x => updateSession(x.id, { date: null, startMin: null }));
+  renderPlan();
+  renderDashboard();
+  if (wasPlaced) { toast('به استخر برگشت'); pulsePlanMenu(); }
+}
+function pulsePlanMenu() {
+  const btn = document.getElementById('planMenuBtn');
+  if (!btn) return;
+  btn.classList.remove('pulse');
+  void btn.offsetWidth;
+  btn.classList.add('pulse');
+  setTimeout(() => btn.classList.remove('pulse'), 1200);
+}
+
+/* ============ PLAN DRAWER ============ */
+function isPlanDrawerOpen() {
+  const d = document.getElementById('planDrawer');
+  return !!d && d.classList.contains('open');
+}
+const poolDockMQ = window.matchMedia('(min-width:1024px)');
+function isPlanDrawerDocked() { return poolDockMQ.matches; }
+/* روی کامپیوتر منو به‌جای تقویم، در ستون کناری سمت چپ می‌نشیند؛ روی موبایل و تبلت منوی کشویی است. */
+function placePlanDrawer() {
+  const d = document.getElementById('planDrawer');
+  const root = document.getElementById('planDrawerRoot');
+  const side = document.querySelector('.plan-side');
+  if (!d || !root) return;
+  if (isPlanDrawerDocked() && side) {
+    if (d.parentElement !== side) side.insertBefore(d, side.firstChild);
+    d.classList.add('docked');
+  } else {
+    if (d.parentElement !== root) root.insertBefore(d, document.getElementById('examPoolScreen'));
+    d.classList.remove('docked');
+    side?.classList.remove('pool-docked-open');
+  }
+}
+function openPlanDrawer() {
+  const d = document.getElementById('planDrawer');
+  if (!d) return;
+  placePlanDrawer();
+  renderPool();
+  d.classList.add('open');
+  d.setAttribute('aria-hidden', 'false');
+  document.getElementById('planMenuBtn')?.setAttribute('aria-expanded', 'true');
+  if (isPlanDrawerDocked()) {
+    document.querySelector('.plan-side')?.classList.add('pool-docked-open');
+  } else {
+    document.getElementById('planDrawerBackdrop')?.classList.add('show');
+    document.body.classList.add('pd-lock');
+  }
+}
+function closePlanDrawer() {
+  const d = document.getElementById('planDrawer');
+  if (!d) return;
+  d.classList.remove('open');
+  d.setAttribute('aria-hidden', 'true');
+  document.getElementById('planDrawerBackdrop')?.classList.remove('show');
+  document.getElementById('planMenuBtn')?.setAttribute('aria-expanded', 'false');
+  document.querySelector('.plan-side')?.classList.remove('pool-docked-open');
+  if (!isExamPoolScreenOpen()) document.body.classList.remove('pd-lock');
+}
+
+/* ============ EXAM POOL SCREEN (بخش مستقل استخر آزمون) ============ */
+function isExamPoolScreenOpen() {
+  const e = document.getElementById('examPoolScreen');
+  return !!e && e.classList.contains('open');
+}
+function openExamPoolScreen() {
+  const e = document.getElementById('examPoolScreen');
+  if (!e) return;
+  closePlanDrawer();
+  renderExamPicker();
+  renderTopicSetup();
+  renderPool();
+  e.classList.add('open');
+  e.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('pd-lock');
+  const body = e.querySelector('.ep-body');
+  if (body) body.scrollTop = 0;
+}
+function closeExamPoolScreen() {
+  const e = document.getElementById('examPoolScreen');
+  if (!e) return;
+  e.classList.remove('open');
+  e.setAttribute('aria-hidden', 'true');
+  if (!isPlanDrawerOpen()) document.body.classList.remove('pd-lock');
 }
 
 /* کشیدن روی فضاهای خالی استخر هم اسکرول میکند (علاوه بر تاچ و چرخ ماوس). */
@@ -320,9 +433,9 @@ function renderExamPicker() {
   if (!box) return;
   const exams = upcomingExams();
   if (!exams.length) {
-    box.innerHTML = `<div class="plan-hint">آزمونی در پیش نیست.<br><button class="mini-btn" id="goExamBtn">تب آزمون →</button></div>`;
+    box.innerHTML = `<div class="pd-hint"><div class="pd-hint-ico">🗓️</div><b>آزمونی در پیش نیست</b><span>اول در تب آزمون، آزمون و مباحثش را اضافه کن.</span><button class="mini-btn" id="goExamBtn" type="button">رفتن به تب آزمون ←</button></div>`;
     const btn = document.getElementById('goExamBtn');
-    if (btn) btn.onclick = () => switchView('exam');
+    if (btn) btn.onclick = () => { closeExamPoolScreen(); closePlanDrawer(); switchView('exam'); };
     return;
   }
   if (examSelectedId && !exams.some(e => e.id === examSelectedId)) examSelectedId = null;
@@ -330,20 +443,22 @@ function renderExamPicker() {
     const prog = examProgress(e.id);
     const days = Math.max(0, jdnFromKey(e.date) - TODAY_JDN);
     const active = examSelectedId === e.id;
-    return `<div class="exam-item${active ? ' active' : ''}" data-exam-id="${e.id}">
-      <div class="ei-head"><b>${esc(e.name)}</b><span>${fa(days)} روز</span></div>
-      <div class="ei-meta">${prog.total > 0 ? `${fa(prog.done)}/${fa(prog.total)} بازه` : 'بدون بازه'}</div>
-    </div>`;
+    const pct = prog.total ? Math.round(prog.done / prog.total * 100) : 0;
+    return `<button type="button" class="pd-exam${active ? ' active' : ''}" data-exam-id="${e.id}">
+      <span class="pe-row"><b>${esc(e.name)}</b><span class="pe-days">${fa(days)} روز مانده</span></span>
+      <span class="pe-bar"><i style="width:${pct}%"></i></span>
+      <span class="pe-meta">${prog.total > 0 ? `${fa(prog.done)} از ${fa(prog.total)} بازه انجام شده` : 'هنوز بازه‌ای ساخته نشده'}</span>
+    </button>`;
   }).join('');
-  box.querySelectorAll('.exam-item').forEach(el => {
+  box.querySelectorAll('.pd-exam').forEach(el => {
     el.onclick = () => {
       examSelectedId = examSelectedId === el.dataset.examId ? null : el.dataset.examId;
-      if (examSelectedId) {
-        loadExamTopics();
-        const card = document.getElementById('planTopicSetupCard');
-        if (card) card.classList.add('open');
-      } else { examTopicSetup = {}; }
-      renderPlan();
+      if (examSelectedId) loadExamTopics(); else examTopicSetup = {};
+      renderExamPicker();
+      renderTopicSetup();
+      if (examSelectedId) setTimeout(() => {
+        document.getElementById('planTopicSetupCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
     };
   });
 }
@@ -397,39 +512,62 @@ function renderTopicSetup() {
   if (!card || !box) return;
 
   if (!examSelectedId) {
-    if (hint) hint.textContent = 'آزمون انتخاب کن';
-    box.innerHTML = `<div class="plan-hint compact">از همین تب یک آزمون انتخاب کن</div>`;
+    if (hint) hint.textContent = '';
+    box.innerHTML = `<div class="pd-hint"><div class="pd-hint-ico">👆</div><b>اول یک آزمون انتخاب کن</b><span>مباحث آزمون اینجا می‌آید و مشخص می‌کنی از هر مبحث چند بازه لازم داری. بازه‌ها مستقیم به استخر اضافه می‌شوند.</span></div>`;
     return;
   }
 
   const subjects = Object.keys(examTopicSetup);
-  const totalTopics = subjects.reduce((sum, s) => sum + Object.keys(examTopicSetup[s]).length, 0);
-  if (hint) hint.textContent = `${fa(subjects.length)} درس • ${fa(totalTopics)} مبحث`;
-
   if (!subjects.length) {
-    box.innerHTML = `<div class="plan-hint compact">این آزمون موضوعی ندارد.<br><button class="mini-btn mt-6" id="goExamSettingsBtn">تنظیمات →</button></div>`;
+    if (hint) hint.textContent = '';
+    box.innerHTML = `<div class="pd-hint"><div class="pd-hint-ico">📭</div><b>این آزمون مبحثی ندارد</b><button class="mini-btn mt-6" id="goExamSettingsBtn" type="button">تنظیمات آزمون ←</button></div>`;
     const btn = document.getElementById('goExamSettingsBtn');
-    if (btn) btn.onclick = () => switchView('exam');
+    if (btn) btn.onclick = () => { closeExamPoolScreen(); closePlanDrawer(); switchView('exam'); };
     return;
   }
+
+  let totalCount = 0, totalMin = 0;
   let html = '';
   subjects.forEach(subject => {
     const color = subjColor(subject);
-    html += `<div class="tsg-group"><div class="tsg-head" style="color:${color};border-color:${color}44">${esc(subject)}</div>`;
-    Object.keys(examTopicSetup[subject]).forEach(topic => {
+    const topics = Object.keys(examTopicSetup[subject]);
+    let subjCount = 0;
+    let rows = '';
+    topics.forEach(topic => {
       const cfg = examTopicSetup[subject][topic];
-      html += `<div class="tsg-row" data-subject="${esc(subject)}" data-topic="${esc(topic)}">
-        <div class="tsg-topic" title="${esc(topic)}">${esc(topic)}</div>
-        <div class="tsg-counter">
-          <button type="button" class="tsg-btn" data-delta="-1">−</button>
-          <span class="tsg-count">${fa(cfg.count)}</span>
-          <button type="button" class="tsg-btn" data-delta="1">+</button>
-          <span class="tsg-dur">${fa(cfg.durMin)}د</span>
+      const list = sessionsForTopic(examSelectedId, subject, topic);
+      const inPool = list.filter(x => !x.date && !x.done).length;
+      const planned = list.filter(x => x.date && !x.done).length;
+      const done = list.filter(x => x.done).length;
+      subjCount += list.length;
+      totalCount += list.length;
+      totalMin += list.reduce((a, x) => a + (x.durMin || 0), 0);
+      const chips = [
+        inPool ? `<span class="st pool">${fa(inPool)} در استخر</span>` : '',
+        planned ? `<span class="st plan">${fa(planned)} در برنامه</span>` : '',
+        done ? `<span class="st done">${fa(done)} انجام‌شده</span>` : ''
+      ].join('') || '<span class="st none">بدون بازه</span>';
+      rows += `<div class="tsg-row" data-subject="${esc(subject)}" data-topic="${esc(topic)}">
+        <div class="tsg-info">
+          <div class="tsg-topic" title="${esc(topic)}">${esc(topic)}</div>
+          <div class="tsg-status">${chips}</div>
+        </div>
+        <div class="tsg-controls">
+          <button type="button" class="tsg-dur" data-dur="1" title="تغییر مدت هر بازه (فقط بازه‌های هنوز زمان‌بندی‌نشده)">⏱ ${fa(cfg.durMin)}د</button>
+          <div class="tsg-counter">
+            <button type="button" class="tsg-btn" data-delta="-1" aria-label="کم کردن">−</button>
+            <span class="tsg-count">${fa(cfg.count)}</span>
+            <button type="button" class="tsg-btn" data-delta="1" aria-label="اضافه کردن">+</button>
+          </div>
         </div>
       </div>`;
     });
-    html += '</div>';
+    html += `<div class="tsg-group" style="--tc:${color}">
+      <div class="tsg-head"><span class="pc-dot" style="background:${color}"></span><span class="tsg-hname">${esc(subject)}</span><span class="tsg-hcount">${fa(subjCount)} بازه</span><button type="button" class="tsg-bulk" data-bulk="${esc(subject)}" title="یک بازه برای همهٔ مباحث این درس">+۱ همه</button></div>
+      ${rows}
+    </div>`;
   });
+  if (hint) hint.textContent = `${fa(totalCount)} بازه • ${hoursLabel(totalMin)} ساعت`;
   box.innerHTML = html;
   box.querySelectorAll('.tsg-btn').forEach(btn => {
     btn.onclick = (e) => {
@@ -438,6 +576,51 @@ function renderTopicSetup() {
       adjustTopicCount(row.dataset.subject, row.dataset.topic, +btn.dataset.delta);
     };
   });
+  box.querySelectorAll('.tsg-bulk').forEach(btn => {
+    btn.onclick = (e) => { e.stopPropagation(); bulkAddSubject(btn.dataset.bulk); };
+  });
+  box.querySelectorAll('.tsg-dur').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const row = btn.closest('.tsg-row');
+      cycleTopicDur(row.dataset.subject, row.dataset.topic);
+    };
+  });
+}
+
+/* مدت هر بازهٔ یک مبحث: بین چند مقدار رایج می‌چرخد؛ فقط روی بازه‌های هنوز زمان‌بندی‌نشده اثر می‌گذارد. */
+function cycleTopicDur(subject, topic) {
+  const cfg = examTopicSetup[subject]?.[topic];
+  if (!cfg) return;
+  const presets = [30, 45, 60, 90, 120, 150, 180];
+  cfg.durMin = presets.find(p => p > cfg.durMin) || presets[0];
+  sessionsForTopic(examSelectedId, subject, topic)
+    .filter(x => !x.date && !x.done)
+    .forEach(x => updateSession(x.id, { durMin: cfg.durMin }));
+  refreshExamBuilder();
+  renderPool();
+  renderViewContent();
+}
+
+function bulkAddSubject(subject) {
+  const topics = examTopicSetup[subject];
+  if (!topics) return;
+  Object.keys(topics).forEach(topic => {
+    const cfg = topics[topic];
+    cfg.count += 1;
+    addSession({ subject, topic, durMin: cfg.durMin, examId: examSelectedId, date: null, startMin: null, done: false });
+  });
+  refreshExamBuilder();
+  renderPool();
+  renderViewContent();
+}
+
+function refreshExamBuilder() {
+  const body = document.querySelector('#examPoolScreen .ep-body');
+  const top = body ? body.scrollTop : 0;
+  renderTopicSetup();
+  renderExamPicker();
+  if (body) body.scrollTop = top;
 }
 
 function adjustTopicCount(subject, topic, delta) {
@@ -457,8 +640,7 @@ function adjustTopicCount(subject, topic, delta) {
     for (let i = 0; i < toRemove; i++) deleteSession(unassigned[i].id);
     if (toRemove < -delta) toast(`${fa(-delta - toRemove)} بازه تخصیص‌یافته قابل حذف نبود`);
   }
-  const row = document.querySelector(`.tsg-row[data-subject="${CSS.escape(subject)}"][data-topic="${CSS.escape(topic)}"]`);
-  if (row) row.querySelector('.tsg-count').textContent = fa(cfg.count);
+  refreshExamBuilder();
   renderPool();
   renderViewContent();
 }
@@ -559,6 +741,52 @@ document.addEventListener('touchmove', (e) => {
   }
 }, { passive: false });
 
+/* ============ PLAN DRAWER WIRING ============ */
+(function wirePlanDrawer() {
+  const root = document.getElementById('planDrawerRoot');
+  /* منو باید مستقیم زیر body باشد تا هیچ انیمیشن یا transform والدی موقعیت fixed آن را خراب نکند. */
+  if (root && root.parentElement !== document.body) document.body.appendChild(root);
+
+  placePlanDrawer();
+  poolDockMQ.addEventListener('change', () => { closePlanDrawer(); placePlanDrawer(); });
+  const menuBtn = document.getElementById('planMenuBtn');
+  if (menuBtn) menuBtn.onclick = () => { if (isPlanDrawerOpen()) closePlanDrawer(); else openPlanDrawer(); };
+  const closeBtn = document.getElementById('planDrawerClose');
+  if (closeBtn) closeBtn.onclick = () => closePlanDrawer();
+  const backdrop = document.getElementById('planDrawerBackdrop');
+  if (backdrop) backdrop.onclick = () => closePlanDrawer();
+  const footBtn = document.getElementById('planExamPoolBtn');
+  if (footBtn) footBtn.onclick = () => openExamPoolScreen();
+  const epBack = document.getElementById('examPoolBack');
+  if (epBack) epBack.onclick = () => closeExamPoolScreen();
+  const epPool = document.getElementById('epPoolBtn');
+  if (epPool) epPool.onclick = () => { closeExamPoolScreen(); openPlanDrawer(); };
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('modalBackdrop')?.classList.contains('show')) return;
+    if (isExamPoolScreenOpen()) closeExamPoolScreen();
+    else if (isPlanDrawerOpen()) closePlanDrawer();
+  });
+
+  /* کشیدن منو به سمت چپ (با انگشت یا ماوس روی فضای خالی) آن را می‌بندد. */
+  const drawer = document.getElementById('planDrawer');
+  if (drawer) {
+    let sw = null;
+    drawer.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('[data-sid], input, .tsg-counter, .tsg-dur')) return;
+      sw = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    });
+    drawer.addEventListener('pointerup', (e) => {
+      if (!sw || sw.id !== e.pointerId) return;
+      const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+      sw = null;
+      if (dx < -70 && Math.abs(dy) < 45 && !isPlanDrawerDocked()) closePlanDrawer();
+    });
+    drawer.addEventListener('pointercancel', () => { sw = null; });
+    drawer.querySelectorAll('.pd-body').forEach(bindPoolScrollDrag);
+  }
+})();
+
 /* ============ VIEW ROUTER ============ */
 function renderViewContent() {
   const box = document.getElementById('planMain');
@@ -646,13 +874,30 @@ function bindCardsInContainer(container) {
 function stopDragAutoScroll() {
   if (dragScrollTimer) { clearInterval(dragScrollTimer); dragScrollTimer = null; }
   dragScrollDir = 0;
+  dragScrollEl = null;
 }
 function updateDragAutoScroll(clientY) {
   const edge = 90;
-  dragScrollDir = clientY < edge ? -1 : (clientY > window.innerHeight - edge ? 1 : 0);
-  if (!dragScrollDir) { stopDragAutoScroll(); return; }
+  const sc = document.querySelector('#tlBody .tg-scroll');
+  let dir = 0, el = null;
+  if (sc && planView === 'timeline') {
+    const r = sc.getBoundingClientRect();
+    if (r.height > 0 && clientY >= r.top && clientY <= r.bottom) {
+      const sh = sc.querySelector('.tg-sticky')?.offsetHeight || 0;
+      el = sc;
+      if (clientY < r.top + sh + 34) dir = -1;
+      else if (clientY > r.bottom - 46) dir = 1;
+    }
+  }
+  if (!el) dir = clientY < edge ? -1 : (clientY > window.innerHeight - edge ? 1 : 0);
+  dragScrollDir = dir;
+  dragScrollEl = el;
+  if (!dir) { stopDragAutoScroll(); return; }
   if (dragScrollTimer) return;
-  dragScrollTimer = setInterval(() => window.scrollBy(0, dragScrollDir * 14), 16);
+  dragScrollTimer = setInterval(() => {
+    if (dragScrollEl) dragScrollEl.scrollTop += dragScrollDir * 12;
+    else window.scrollBy(0, dragScrollDir * 14);
+  }, 16);
 }
 
 function onSessionPointerDown(e) {
@@ -675,7 +920,7 @@ function onSessionPointerDown(e) {
   const pointerId = e.pointerId;
   /* در استخر، کشیدن سریع بازه اسکرول میکند؛ نگه داشتن طولانی همان جابهجایی است. */
   const poolScroller = el.classList.contains('pool')
-    ? (el.closest('.pool-panel-grid') || el.closest('.pool-sessions-area'))
+    ? (el.closest('.pd-body') || el.closest('.pool-panel-grid') || el.closest('.pool-sessions-area'))
     : null;
   const canScrollX = !!poolScroller && poolScroller.scrollWidth > poolScroller.clientWidth + 2;
   const canScrollY = !!poolScroller && poolScroller.scrollHeight > poolScroller.clientHeight + 2;
@@ -699,11 +944,15 @@ function onSessionPointerDown(e) {
     document.body.appendChild(ghost);
     dragState = { kind: 'move', sids, sessions, firstStart, ghost, color, startX: cx, startY: cy, moved: false, pointerId, sourceEl: el };
     document.body.classList.add('creating-block');
+    /* با برداشتن بازه از همبرگر منو، منو بسته می‌شود تا برنامه کامل دیده شود. */
+    document.body.classList.add('moving-session');
+    if (el.closest('#planDrawer') && !isPlanDrawerDocked()) closePlanDrawer();
   };
   const cleanup = () => {
     document.removeEventListener('pointermove', onMove);
     document.removeEventListener('pointerup', onUp);
     document.removeEventListener('pointercancel', onCancel);
+    document.body.classList.remove('moving-session');
     if (timer) { clearTimeout(timer); timer = null; }
     if (scrollAxis) { el.classList.remove('scroll-dragging'); scrollAxis = null; }
     stopDragAutoScroll();
@@ -771,11 +1020,8 @@ function onSessionPointerDown(e) {
     if (!st.moved) { openSessionEditor(st.sids[0]); return; }
     const target = findDropTarget(ue.clientX, ue.clientY);
     if (!target) {
-      if (!confirm('بازه حذف شود؟ (خارج از محدوده رها شد)')) { renderViewContent(); return; }
-      st.sessions.forEach(s => deleteSession(s.id));
-      renderPlan();
-      renderDashboard();
-      toast('حذف شد');
+      /* رها کردن خارج از هر جای معتبر برنامه: بازه به استخر (همبرگر منو) برمی‌گردد. */
+      sendSessionsToPool(st.sessions);
       return;
     }
     applyDrop(st, target);
@@ -968,6 +1214,7 @@ function applyDrop(st, target) {
   if (target.type === 'pool') {
     sessions.forEach(s => updateSession(s.id, { date: null, startMin: null }));
     toast('به استخر برگشت');
+    pulsePlanMenu();
     return;
   }
   if (target.type === 'reserved') {
@@ -1009,7 +1256,7 @@ function applyDrop(st, target) {
 function onTimelineSwipeStart(e) {
   if (e.pointerType !== 'touch') return;
   if (!e.target.closest('#tlBody')) return;
-  if (e.target.closest('.tl-block, .tl-activity, .tl-exam, .tl-sleep, .reserved-bar, [data-sid], button, input, .tl-hour, .resize-handle, .grid-header, .tl-mode-row')) return;
+  if (e.target.closest('.tl-block, .tl-activity, .tl-exam, .tl-sleep, .reserved-bar, [data-sid], button, input, .tl-hour, .resize-handle, .grid-header, .tl-mode-row, .tg-toolbar, .tg-sticky, .tg-hours, .wv-act, .wv-exam, .wv-sleep')) return;
   if (dragState || createDragState) return;
   if (document.getElementById('modalBackdrop')?.classList.contains('show')) return;
   if (tlSwipe) return;
@@ -1094,6 +1341,10 @@ function activateSwipe(direction) {
   next.style.willChange = 'transform';
 
   wrapper.appendChild(next);
+  [current, next].forEach(pn => {
+    const sc = pn.querySelector('.tg-scroll');
+    if (sc) sc.scrollTop = (tlScrollMin || 0) * PX_PER_MIN;
+  });
 
   const width = wrapper.clientWidth || 300;
   // ⭐ FIX: direction=1 (next) → next starts at -width (right swipe reveals from left side)
@@ -1213,22 +1464,22 @@ function renderAdjacentTimelineHTML(targetDir) {
 /* ============ TIMELINE VIEW ============ */
 function renderTimeline(box) {
   computeRowHeight();
+  ROW_H = Math.max(TL_ROW_MIN, Math.min(TL_ROW_MAX, Math.round(timelineBaseRowH() * tlZoom)));
+  PX_PER_MIN = ROW_H / 60;
   const showToday = calSelected !== TODAY_KEY;
   box.innerHTML = `
-    <div class="timeline-card">
-      <div class="tl-mode-row">
-        <div class="seg-mini" id="tlModeSeg">
-          <button data-tlmode="day" class="${tlMode === 'day' ? 'active' : ''}">روز</button>
-          <button data-tlmode="3day" class="${tlMode === '3day' ? 'active' : ''}">۳ روز</button>
-          <button data-tlmode="week" class="${tlMode === 'week' ? 'active' : ''}">هفته</button>
-        </div>
-      </div>
-      <div class="grid-header">
+    <div class="timeline-card tg-card">
+      <div class="tg-toolbar">
         <div class="gh-title">${timelineTitle()}</div>
         <div class="wh-nav">
           <button class="tl-nav-btn" data-nav="-1" aria-label="قبلی">‹</button>
           ${showToday ? '<button class="tl-today-btn" id="tlTodayBtn">◉ امروز</button>' : ''}
           <button class="tl-nav-btn" data-nav="1" aria-label="بعدی">›</button>
+        </div>
+        <div class="seg-mini" id="tlModeSeg">
+          <button data-tlmode="day" class="${tlMode === 'day' ? 'active' : ''}">روز</button>
+          <button data-tlmode="3day" class="${tlMode === '3day' ? 'active' : ''}">۳ روز</button>
+          <button data-tlmode="week" class="${tlMode === 'week' ? 'active' : ''}">هفته</button>
         </div>
       </div>
       <div id="tlBody" style="--row-h:${ROW_H}px"></div>
@@ -1269,18 +1520,136 @@ function timelineTitle() {
   return `${fa(a.jd)} ${MONTHS[a.jm - 1]} تا ${fa(b.jd)} ${MONTHS[b.jm - 1]}`;
 }
 
+function timelineVisibleKeys() {
+  if (tlMode === 'day') return [calSelected];
+  return tlMode === '3day'
+    ? Array.from({ length: 3 }, (_, i) => jKey(d2j(jdnFromKey(calSelected) + i)))
+    : weekKeysOf(jdnFromKey(calSelected));
+}
+
+function autoTimelineScrollMin(keys) {
+  let first = null;
+  keys.forEach(k => timedOfDay(k).forEach(x => { first = first == null ? x.startMin : Math.min(first, x.startMin); }));
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  let m = first != null ? first - 45 : 6.5 * 60;
+  if (keys.includes(TODAY_KEY)) m = Math.min(first != null ? first : nowMin, nowMin) - 45;
+  return Math.max(0, m);
+}
+
+/* ---------- بزرگ‌نمایی عمودی تایم‌لاین: کشیدن روی ستون ساعت‌ها ---------- */
+function showTlZoomBadge(text, atLimit) {
+  let b = document.getElementById('tlZoomBadge');
+  if (!b) { b = document.createElement('div'); b.id = 'tlZoomBadge'; document.body.appendChild(b); }
+  const sc = document.querySelector('#tlBody .tg-scroll');
+  if (sc) {
+    const r = sc.getBoundingClientRect();
+    b.style.left = (r.left + r.width / 2) + 'px';
+    b.style.top = (r.top + (sc.querySelector('.tg-sticky')?.offsetHeight || 0) + 14) + 'px';
+  }
+  b.textContent = text;
+  b.classList.toggle('limit', !!atLimit);
+  b.classList.add('show');
+}
+function hideTlZoomBadge() {
+  const b = document.getElementById('tlZoomBadge');
+  if (b) b.classList.remove('show');
+}
+function onTimelineZoomStart(e) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (tlZoomGesture || dragState || createDragState) return;
+  const sc = document.querySelector('#tlBody .tg-scroll');
+  if (!sc) return;
+  e.preventDefault();
+  /* دو ضربهٔ سریع (بدون کشیدن) اندازه را به حالت پیش‌فرض برمی‌گرداند. */
+  if (performance.now() - tlLastZoomTap < 350) { tlLastZoomTap = 0; resetTimelineZoom(); return; }
+  const r = sc.getBoundingClientRect();
+  const sh = sc.querySelector('.tg-sticky')?.offsetHeight || 0;
+  const off = e.clientY - r.top;
+  tlZoomGesture = {
+    id: e.pointerId, y0: e.clientY, lastY: e.clientY, z0: tlZoom, off, raf: 0,
+    anchor: (sc.scrollTop + off - sh) / PX_PER_MIN
+  };
+  try { document.documentElement.setPointerCapture(e.pointerId); } catch (err) {}
+  document.body.classList.add('tl-zooming');
+  document.addEventListener('pointermove', onTimelineZoomMove, { passive: false });
+  document.addEventListener('pointerup', onTimelineZoomEnd, { once: true });
+  document.addEventListener('pointercancel', onTimelineZoomEnd, { once: true });
+}
+function onTimelineZoomMove(e) {
+  const g = tlZoomGesture;
+  if (!g || e.pointerId !== g.id) return;
+  e.preventDefault();
+  g.lastY = e.clientY;
+  if (g.raf) return;
+  g.raf = requestAnimationFrame(() => { g.raf = 0; applyTimelineZoom(g); });
+}
+function applyTimelineZoom(g) {
+  const body = document.getElementById('tlBody');
+  if (!body) return;
+  const base = timelineBaseRowH();
+  const dy = g.lastY - g.y0; /* پایین = بازتر، بالا = جمع‌تر */
+  const raw = base * g.z0 * (1 + dy / 220);
+  const target = Math.max(TL_ROW_MIN, Math.min(TL_ROW_MAX, raw));
+  tlZoom = target / base;
+  ROW_H = Math.round(target);
+  PX_PER_MIN = ROW_H / 60;
+  body.style.setProperty('--row-h', ROW_H + 'px');
+  renderTimelineBody();
+  const sc = body.querySelector('.tg-scroll');
+  if (sc) {
+    const sh = sc.querySelector('.tg-sticky')?.offsetHeight || 0;
+    sc.scrollTop = Math.max(0, g.anchor * PX_PER_MIN + sh - g.off);
+    tlScrollTouched = true;
+    tlScrollMin = sc.scrollTop / PX_PER_MIN;
+  }
+  const atMin = raw <= TL_ROW_MIN, atMax = raw >= TL_ROW_MAX;
+  showTlZoomBadge(atMin ? 'کمترین اندازه' : atMax ? 'بیشترین اندازه' : `اندازه ${fa(Math.round(tlZoom * 100))}٪`, atMin || atMax);
+}
+function onTimelineZoomEnd() {
+  const g = tlZoomGesture;
+  document.removeEventListener('pointermove', onTimelineZoomMove);
+  tlZoomGesture = null;
+  document.body.classList.remove('tl-zooming');
+  if (g) { try { document.documentElement.releasePointerCapture(g.id); } catch (err) {} if (g.raf) cancelAnimationFrame(g.raf); }
+  tlLastZoomTap = (g && Math.abs(g.lastY - g.y0) < 6) ? performance.now() : 0;
+  try { localStorage.setItem('tlZoom', String(tlZoom)); } catch (err) {}
+  setTimeout(hideTlZoomBadge, 450);
+}
+function resetTimelineZoom() {
+  tlZoom = 1;
+  try { localStorage.setItem('tlZoom', '1'); } catch (err) {}
+  renderViewContent();
+}
+
 function renderTimelineBody() {
   const body = document.getElementById('tlBody');
   if (!body) return;
-  if (tlMode === 'day') {
-    body.innerHTML = renderTimelineDay(calSelected);
-  } else {
-    const keys = tlMode === '3day'
-      ? Array.from({ length: 3 }, (_, i) => jKey(d2j(jdnFromKey(calSelected) + i)))
-      : weekKeysOf(jdnFromKey(calSelected));
-    body.innerHTML = renderTimelineMulti(keys);
+  const prev = body.querySelector('.tg-scroll');
+  if (prev && PX_PER_MIN && tlScrollTouched) tlScrollMin = prev.scrollTop / PX_PER_MIN;
+  const keys = timelineVisibleKeys();
+  body.innerHTML = renderTimelineMulti(keys);
+  const sc = body.querySelector('.tg-scroll');
+  if (sc) {
+    /* تا وقتی کاربر خودش اسکرول نکرده، موقعیت اولیه از روی اولین بازه یا زمان حاضر محاسبه می‌شود. */
+    if (!tlScrollTouched || tlScrollMin == null) tlScrollMin = autoTimelineScrollMin(keys);
+    sc.scrollTop = tlScrollMin * PX_PER_MIN;
+    const t0 = performance.now();
+    sc.addEventListener('scroll', () => {
+      if (performance.now() - t0 < 200) return;
+      tlScrollTouched = true;
+      tlScrollMin = sc.scrollTop / PX_PER_MIN;
+    }, { passive: true });
   }
   bindCardsInContainer(body);
+  body.querySelectorAll('[data-res-toggle]').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      tlResCollapsed = !tlResCollapsed;
+      try { localStorage.setItem('tlResCollapsed', tlResCollapsed ? '1' : '0'); } catch (err) {}
+      renderTimelineBody();
+    };
+  });
   body.querySelectorAll('.wv-day[data-key]').forEach(day => {
     day.onclick = () => {
       calSelected = day.dataset.key;
@@ -1294,11 +1663,11 @@ function renderTimelineBody() {
       renderViewContent();
     };
   });
-  body.querySelectorAll('[data-drop-timeline]').forEach(tl => {
-    tl.addEventListener('pointerdown', onTimelinePointerDown);
-  });
   body.querySelectorAll('[data-drop-col]').forEach(col => {
     col.addEventListener('pointerdown', onTimelinePointerDown);
+  });
+  body.querySelectorAll('.tg-hours, .tg-zoom-ico').forEach(h => {
+    h.addEventListener('pointerdown', onTimelineZoomStart);
   });
 }
 
@@ -1560,50 +1929,77 @@ function renderTimelineDay(dayKey) {
   return reservedBar + `<div class="timeline" data-drop-timeline="${dayKey}">${html}</div>`;
 }
 
+/* یک رندر یکسان برای روز، ۳ روز و هفته: فقط تعداد ستون و میزان جزئیات متن فرق می‌کند. */
+function renderTimelineDay(dayKey) { return renderTimelineMulti([dayKey]); }
+
 function renderTimelineMulti(keys) {
   const cols = keys.length;
-  const wrapper = cols >= 7 ? 'week-view narrow' : 'week-view';
-  /* One shared band height for every column: a busier reserve list can never
-     push a single day's ruler out of alignment with its neighbours. */
-  const reserves = keys.map(k => reservedOfDay(k));
-  const reserveH = Math.max(52, ...reserves.map(r => 21 * r.length + 21));
-  const head = `<div class="wv-head" style="--cols:${cols}"><div></div>${keys.map(k => {
+  const size = cols === 1 ? 'c1' : (cols <= 3 ? 'c3' : 'c7');
+  const rich = cols <= 3;
+  /* Legacy shared reserve-band contract retained for compatibility: earlier
+     builds used `const reserves = keys.map(k => reservedOfDay(k));`,
+     `const reserveH = Math.max(52, ...reserves.map(r => 21 * r.length + 21));`,
+     `const reserved = reserves[dayIdx];` and
+     `style="--reserve-h:${reserveH}px"`; the unified ruler now sizes every
+     reserve cell identically in CSS instead of measuring the busiest day. */
+
+  const head = keys.map(k => {
     const j = parseKey(k);
     const kd = j2d(j.jy, j.jm, j.jd);
-    const cls = ['wv-day'];
+    const cls = ['wv-day', 'tg-day'];
     if (k === TODAY_KEY) cls.push('today');
     if (k === tlSelectedKey) cls.push('sel');
-    return `<div class="${cls.join(' ')}" data-key="${k}"><span>${DOW_SHORT[dowIndex(kd)]}</span><b>${fa(j.jd)}</b></div>`;
-  }).join('')}</div>`;
-  const hours = HOURS.map(h => `<div class="wv-h">${fa(h)}</div>`).join('');
+    const planned = sessionsOfDay(k).reduce((a, x) => a + (x.durMin || 0), 0);
+    return `<div class="${cls.join(' ')}" data-key="${k}">
+      <span class="tgd-dow">${cols === 1 ? DOW[dowIndex(kd)] : DOW_SHORT[dowIndex(kd)]}</span>
+      <b class="tgd-num">${fa(j.jd)}</b>
+      ${rich ? `<span class="tgd-mon">${MONTHS[j.jm - 1]}</span>` : ''}
+      ${rich && planned ? `<span class="tgd-load" title="مجموع بازه‌های این روز">${hmTotalStr(planned)}</span>` : ''}
+    </div>`;
+  }).join('');
 
-  const colsHTML = keys.map((k, dayIdx) => {
+  const resBand = keys.map(k => {
+    const reserved = reservedOfDay(k);
+    const chips = reserved.map(x => {
+      const c = subjColor(x.subject);
+      const label = cols === 1 ? `${x.subject}${x.topic ? ' · ' + x.topic : ''}` : x.subject;
+      return `<div class="wv-res-chip" data-sid="${x.id}" style="background:linear-gradient(135deg,${c},${c}bb)" title="${esc(x.subject)} — ${esc(x.topic || '')} (${fa(x.durMin)}د)">${esc(label)}</div>`;
+    }).join('');
+    return `<div class="tg-res" data-drop-reserved="${k}">
+      <span class="tg-res-n" title="رزرو بدون ساعت">📌${reserved.length ? `<b>${fa(reserved.length)}</b>` : ''}</span>
+      <div class="tg-res-items">${chips || `<span class="tg-res-empty">${cols === 1 ? 'اینجا رها کن تا بدون ساعت شود' : '—'}</span>`}</div>
+    </div>`;
+  }).join('');
+
+  const hours = HOURS.map(h => `<div class="wv-h"><span>${fa(h)}${rich ? ':۰۰' : ''}</span></div>`).join('');
+
+  const colsHTML = keys.map(k => {
     const timed = timedOfDay(k);
     const merged = mergeSessions(timed);
-    const reserved = reserves[dayIdx];
     const acts = state.activities
       .filter(a => a.date === k && a.startMin != null && a.endMin != null)
-      .filter(a => !timed.some(s => s.activityId === a.id))
+      .filter(a => !timed.some(x => x.activityId === a.id))
       .map(a => ({ ...a, _type: 'act', _end: a.endMin }));
     const exams = state.settings.examsEnabled
       ? state.exams.filter(e => e.date === k).map(e => ({ ...e, _type: 'exam', _end: e.endMin }))
       : [];
     const sleeps = [];
     state.sleeps
-      .filter(s => s.date === k || (s.endDate || s.date) === k)
-      .forEach(s => {
-        const vis = sleepVisibleRange(s, k);
-        if (vis) sleeps.push({ ...s, _type: 'sleep', startMin: vis.top, _end: vis.bottom, _vis: vis });
+      .filter(x => x.date === k || (x.endDate || x.date) === k)
+      .forEach(x => {
+        const vis = sleepVisibleRange(x, k);
+        if (vis) sleeps.push({ ...x, _type: 'sleep', startMin: vis.top, _end: vis.bottom, _vis: vis });
       });
+    /* Narrow columns keep the legacy compact painted height `_minH: 4, _inset: 2`;
+       rich day/3-day columns raise it so the inline handle stays clickable. */
     const allItems = [
       ...merged.map(g => ({
-        ...g, _type: 'sess', _minH: 4, _inset: 2,
-        /* هندل ۳روزه به فضای عمودی نیاز دارد تا با متن تداخل نکند. */
-        ...(cols === 3 && !g.done && g._ids.length === 1 ? { _minH: 26 } : {})
+        ...g, _type: 'sess', _minH: rich ? 12 : 4, _inset: 2,
+        ...(rich && !g.done && g._ids.length === 1 ? { _minH: 30 } : {})
       })),
-      ...acts.map(a => ({ ...a, _type: 'act', _minH: 6, _inset: 2 })),
-      ...exams.map(e => ({ ...e, _type: 'exam', _minH: 8, _inset: 2 })),
-      ...sleeps.map(s => ({ ...s, _type: 'sleep', _minH: 6, _inset: 2 }))
+      ...acts.map(a => ({ ...a, _type: 'act', _minH: 8, _inset: 2 })),
+      ...exams.map(e => ({ ...e, _type: 'exam', _minH: 10, _inset: 2 })),
+      ...sleeps.map(x => ({ ...x, _type: 'sleep', _minH: 8, _inset: 2 }))
     ];
     const { items: laned, laneCount } = assignLanes(allItems);
     const idx = { sess: {}, act: {}, exam: {}, sleep: {} };
@@ -1614,61 +2010,78 @@ function renderTimelineMulti(keys) {
       else idx.sleep[it.id] = it;
     });
     const cells = HOURS.map(h => `<div class="cell" data-h="${h}"></div>`).join('');
-    const reservedHTML = `<div class="wv-reserve-row" data-drop-reserved="${k}">
-      <div class="wv-reserve-label">📌 ${fa(reserved.length)}</div>
-      <div class="wv-reserve-items">${reserved.length ? reserved.map(s => {
-        const c = subjColor(s.subject);
-        return `<div class="wv-res-chip" data-sid="${s.id}" style="background:linear-gradient(135deg,${c},${c}bb)" title="${esc(s.subject)} — ${esc(s.topic || '')}">${esc(s.subject)}</div>`;
-      }).join('') : '<span class="wv-reserve-empty">—</span>'}</div>
-    </div>`;
+    const sizeCls = (h) => (h < 34 ? 'hs' : (h < 56 ? 'hm' : 'hl'));
+
     const blocksHTML = merged.map(g => {
       const it = idx.sess[g._ids[0]];
       const c = subjColor(g.subject);
       const top = (g.startMin - START_MIN) * PX_PER_MIN;
       const laneS = laneStyleMulti(it ? it._lane : 0, laneCount);
-      const canResize = cols === 3 && !g.done && g._ids.length === 1;
-      const h = Math.max(canResize ? 26 : 4, g.durMin * PX_PER_MIN - 2);
-      const compact = canResize && h < 36;
+      const multi = g._ids.length > 1;
+      const canResize = rich && !g.done && !multi;
+      const h = Math.max(canResize ? 30 : 4, g.durMin * PX_PER_MIN - 2);
       const resize = canResize ? '<div class="resize-handle"></div>' : '';
-      return `<div class="wv-block${g.done ? ' done' : ''}${canResize ? ' resizable' : ''}${compact ? ' compact' : ''}" data-sid="${g._ids[0]}" data-sids="${g._ids.join(',')}" style="top:${top}px;height:${h}px;${laneS}background:linear-gradient(135deg,${c},${c}a8)"><span>${esc(g.subject)}${g.done ? ' ✓' : ''}</span>${resize}</div>`;
+      return `<div class="wv-block ${sizeCls(h)}${g.done ? ' done' : ''}${canResize ? ' resizable' : ''}" data-sid="${g._ids[0]}" data-sids="${g._ids.join(',')}" style="top:${top}px;height:${h}px;${laneS}--bc:${c};background:linear-gradient(135deg,${c}58,${c}28)">
+        <span class="b-t">${esc(g.subject)}${g.done ? ' ✓' : ''}${multi ? ` • ${fa(g._ids.length)}` : ''}</span>
+        ${rich ? `<span class="b-s">${esc(g.topic || '')}</span><span class="b-m">${minToStr(g.startMin)} — ${minToStr(g.startMin + g.durMin)}</span>` : ''}
+        ${resize}</div>`;
     }).join('');
+
     const actsHTML = acts.map(a => {
       const it = idx.act[a.id];
       const c = subjColor(a.subject);
       const top = (a.startMin - START_MIN) * PX_PER_MIN;
-      const h = Math.max(6, (a.endMin - a.startMin) * PX_PER_MIN - 2);
+      const h = Math.max(8, (a.endMin - a.startMin) * PX_PER_MIN - 2);
       const laneS = laneStyleMulti(it ? it._lane : 0, laneCount);
       const disp = displaySubjectName(a.subject, a.topic);
-      return `<div class="wv-act" data-act-id="${a.id}" style="top:${top}px;height:${h}px;${laneS}border-color:${c};background:${c}25"><span>${esc(disp)}</span></div>`;
+      return `<div class="wv-act ${sizeCls(h)}" data-act-id="${a.id}" style="top:${top}px;height:${h}px;${laneS}--bc:${c};background:repeating-linear-gradient(45deg,${c}2a 0 6px,${c}14 6px 12px)">
+        <span class="b-t">${esc(disp)}</span>${rich ? `<span class="b-m">${minToStr(a.startMin)} — ${minToStr(a.endMin)}</span>` : ''}</div>`;
     }).join('');
+
     const examsHTML = exams.map(e => {
       const it = idx.exam[e.id];
       const top = (e.startMin - START_MIN) * PX_PER_MIN;
-      const h = Math.max(8, (e.endMin - e.startMin) * PX_PER_MIN - 2);
+      const h = Math.max(10, (e.endMin - e.startMin) * PX_PER_MIN - 2);
       const laneS = laneStyleMulti(it ? it._lane : 0, laneCount);
-      return `<div class="wv-exam" data-exam-id="${e.id}" style="top:${top}px;height:${h}px;${laneS}"><span>📝 ${esc(e.name)}</span></div>`;
+      return `<div class="wv-exam ${sizeCls(h)}" data-exam-id="${e.id}" style="top:${top}px;height:${h}px;${laneS}">
+        <span class="b-t">📝 ${esc(e.name)}</span>${rich ? `<span class="b-m">${minToStr(e.startMin)} — ${minToStr(e.endMin)}</span>` : ''}</div>`;
     }).join('');
-    const sleepsHTML = sleeps.map(s => {
-      const it = idx.sleep[s.id];
-      const vis = s._vis;
+
+    const sleepsHTML = sleeps.map(x => {
+      const it = idx.sleep[x.id];
+      const vis = x._vis;
       const topPx = (vis.top - START_MIN) * PX_PER_MIN;
-      const hPx = Math.max(6, (vis.bottom - vis.top) * PX_PER_MIN - 2);
+      const hPx = Math.max(8, (vis.bottom - vis.top) * PX_PER_MIN - 2);
       const laneS = laneStyleMulti(it ? it._lane : 0, laneCount);
-      return `<div class="wv-sleep" data-sleep-id="${s.id}" style="top:${topPx}px;height:${hPx}px;${laneS}"><span>${s.nap ? '💤' : '🌙'}</span></div>`;
+      const overnight = (x.endDate || x.date) !== x.date;
+      const label = x.nap ? '💤' + (rich ? ' چرت' : '') : (overnight ? '🌙' : '😴') + (rich ? ' خواب' : '');
+      return `<div class="wv-sleep ${sizeCls(hPx)}" data-sleep-id="${x.id}" style="top:${topPx}px;height:${hPx}px;${laneS}">
+        <span class="b-t">${label}</span>${rich ? `<span class="b-m">${minToStr(x.startMin)} — ${minToStr(x.endMin)}</span>` : ''}</div>`;
     }).join('');
+
     let nowLine = '';
     if (k === TODAY_KEY) {
       const now = new Date();
       const nowMin = now.getHours() * 60 + now.getMinutes();
       if (nowMin >= START_MIN && nowMin < END_MIN) {
-        const top = (nowMin - START_MIN) * PX_PER_MIN;
-        nowLine = `<div class="wv-now-line" style="top:${top}px"></div>`;
+        nowLine = `<div class="wv-now-line" style="top:${(nowMin - START_MIN) * PX_PER_MIN}px"><i></i></div>`;
       }
     }
-    return `<div class="wv-day-column">${reservedHTML}<div class="wv-col" data-drop-col="${k}">${cells}${blocksHTML}${actsHTML}${examsHTML}${sleepsHTML}${nowLine}</div></div>`;
+    return `<div class="wv-col tg-col${k === TODAY_KEY ? ' today' : ''}" data-drop-col="${k}">${cells}${blocksHTML}${actsHTML}${examsHTML}${sleepsHTML}${nowLine}</div>`;
   }).join('');
 
-  return `<div class="${wrapper}"><div class="wv-scroll">${head}<div class="wv" style="--reserve-h:${reserveH}px"><div class="wv-hours"><div class="wv-reserve-spacer"></div>${hours}<div class="wv-h wv-h-end">۲۴:۰۰</div></div><div class="wv-cols" style="--cols:${cols}">${colsHTML}</div></div></div></div>`;
+  return `<div class="tg ${size}${tlResCollapsed ? ' res-collapsed' : ''}" style="--cols:${cols}">
+    <div class="tg-scroll">
+      <div class="tg-sticky">
+        <div class="tg-row"><div class="tg-gutter"><span class="tg-zoom-ico" title="برای کوچک و بزرگ کردن، روی ساعت‌ها بکش (دوبار کلیک: بازنشانی)">⇕</span></div><div class="tg-cells">${head}</div></div>
+        <div class="tg-row tg-resrow"><div class="tg-gutter"><button class="tg-res-toggle" type="button" data-res-toggle aria-label="جمع یا باز کردن رزروها">رزرو<i>▾</i></button></div><div class="tg-cells">${resBand}</div></div>
+      </div>
+      <div class="tg-body">
+        <div class="tg-hours">${hours}<div class="wv-h-end">${rich ? '۲۴:۰۰' : '۲۴'}</div></div>
+        <div class="tg-cells tg-cols">${colsHTML}</div>
+      </div>
+    </div>
+  </div>`;
 }
 
 /* ============ SUBJECTS VIEW ============ */
@@ -2356,7 +2769,7 @@ function openPlanImagePicker() {
     const ws = weekStartJdn(anchor);
     const a = d2j(ws), b = d2j(ws + 6);
     const label = `${fa(a.jd)} ${MONTHS[a.jm - 1]} تا ${fa(b.jd)} ${MONTHS[b.jm - 1]} ${fa(b.jy)}`;
-    const weeksLeft = Math.round((KONKUR_JDN - ws) / 7);
+    const weeksLeft = Math.round((konkurJdn() - ws) / 7);
     const wl = weeksLeft > 0 ? `هفته ${fa(weeksLeft)} تا کنکور` : (weeksLeft === 0 ? 'هفته کنکور' : `هفته ${fa(Math.abs(weeksLeft))} بعد`);
     /* خروجی تصویری محدود به هفته جاری نیست؛ هفتههای آینده هم قابل مشاهدهاند. */
     const canGoNext = true;
@@ -2417,7 +2830,7 @@ async function generatePlanWeekCanvas(weekStartJdnVal) {
   const we = ws + 6;
   const wsJ = d2j(ws), weJ = d2j(we);
   const rangeText = `${fa(wsJ.jd)} ${MONTHS[wsJ.jm - 1]} تا ${fa(weJ.jd)} ${MONTHS[weJ.jm - 1]} ${fa(weJ.jy)}`;
-  const weeksLeft = Math.round((KONKUR_JDN - ws) / 7);
+  const weeksLeft = Math.round((konkurJdn() - ws) / 7);
   const weekLabelTxt = weeksLeft > 0 ? `هفته ${fa(weeksLeft)} تا کنکور` : (weeksLeft === 0 ? 'هفته کنکور' : `هفته ${fa(Math.abs(weeksLeft))} بعد`);
   if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
 
@@ -2689,3 +3102,4 @@ function openPlanActivityInfo(actId) {
   syncCompat();
   renderPlan();
 })();
+

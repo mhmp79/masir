@@ -32,6 +32,7 @@
 <link rel="stylesheet" href="css/16-auth.css">
 <link rel="stylesheet" href="css/17-volume-planner.css">
 <link rel="stylesheet" href="css/18-plan-redesign.css">
+<link rel="stylesheet" href="css/19-activity-redesign.css">
 </head>
 <body>
   <div class="app">
@@ -61,7 +62,6 @@
     </div>
   </header>
   <main>
-
     <!-- ===== DASHBOARD ===== -->
     <section class="view active" id="view-dashboard">
       <div class="card hero">
@@ -148,13 +148,15 @@
 
         <!-- ===== PLAN ===== -->
     <section class="view" id="view-plan">
-      <div class="seg" id="planViewSeg">
-        <button class="seg-btn" data-view="phases">هفتگی</button>
-        <button class="seg-btn active" data-view="timeline">تایم لاین</button>
-        <button class="seg-btn" data-view="subjects">مبحثی</button>
-        <button class="seg-btn plan-menu-btn" id="planMenuBtn" type="button" data-drop-pool aria-label="استخر بازه‌ها" aria-controls="planDrawer" aria-expanded="false">
-          <svg class="env" viewBox="0 0 34 30" width="26" height="23" aria-hidden="true">
-            <rect class="env-paper" x="9" y="9" width="16" height="12" rx="2"/>
+          <div class="plan-nav-row">
+            <div class="seg" id="planViewSeg">
+              <button class="seg-btn active" data-view="timeline">زمانی</button>
+              <button class="seg-btn" data-view="subjects">مبحثی</button>
+              <button class="seg-btn" data-view="pool">آزمونی</button>
+            </div>
+            <button class="seg-btn plan-menu-btn" id="planMenuBtn" type="button" data-drop-pool aria-label="استخر بازه‌ها" aria-controls="planDrawer" aria-expanded="false">
+              <svg class="env" viewBox="0 0 34 30" width="26" height="23" aria-hidden="true">
+                <rect class="env-paper" x="9" y="9" width="16" height="12" rx="2"/>
             <rect class="env-body" x="3" y="10.5" width="28" height="17" rx="3.5"/>
             <path class="env-flap" d="M4.5 12 L17 20.5 L29.5 12"/>
           </svg>
@@ -177,10 +179,32 @@
         </aside>
 
         <main class="plan-main" id="planMain"></main>
-
+        <section class="ep-screen" id="examPoolScreen" aria-hidden="true" aria-label="برنامه‌ریزی بر اساس آزمون">
+          <header class="ep-head">
+            <div class="ep-title"><b>🎯 برنامه‌ریزی بر اساس آزمون</b><span>برای مباحث هر آزمون، بازه‌های موردنیاز را تعیین کن.</span></div>
+          </header>
+          <div class="ep-mobile-tabs" id="epMobileTabs" role="tablist" aria-label="محتوای برنامه‌ریزی آزمونی">
+            <button type="button" class="active" data-ep-mode="exam">آزمون و مباحث</button>
+            <button type="button" data-ep-mode="pool">استخر بازه‌ها <span id="epPoolInlineCount"></span></button>
+          </div>
+          <div class="ep-body">
+            <aside class="ep-exams">
+              <div class="pd-section-title"><span>۱. آزمون را انتخاب کن</span></div>
+              <div id="planExamPicker"></div>
+            </aside>
+            <main class="ep-topics" id="planTopicSetupCard">
+              <div class="pd-section-title"><span>۲. تعداد بازهٔ هر مبحث</span><span class="pd-pill" id="planTopicHint"></span></div>
+              <div id="planTopicSetup"></div>
+            </main>
+            <section class="ep-inline-pool" id="epInlinePool" aria-label="استخر بازه‌ها">
+              <div class="ep-inline-pool-head"><b>استخر بازه‌ها</b><span id="epInlinePoolSummary"></span><button type="button" class="pd-add" id="planPoolInlineAddBtn">+ بازه جدید</button></div>
+              <div id="planPoolInline"></div>
+            </section>
+          </div>
+        </section>
       </div>
     </section>
-    <!-- ===== PLAN DRAWER (همبرگر منو: استخر بازه‌ها + استخر آزمون) ===== -->
+    <!-- ===== PLAN DRAWER (استخر بازه‌ها) ===== -->
     <div id="planDrawerRoot">
       <div class="pd-backdrop" id="planDrawerBackdrop"></div>
       <aside class="plan-drawer" id="planDrawer" data-page="list" aria-hidden="true" aria-label="استخر بازه‌ها">
@@ -199,32 +223,7 @@
             <div class="pd-body"><div id="planPool"></div></div>
           </section>
         </div>
-
-        <div class="pd-foot">
-          <button class="pd-foot-btn" id="planExamPoolBtn" type="button">
-            <span class="pf-ico" id="pfIco">🎯</span>
-            <span class="pf-txt"><b id="pfTitle">استخر آزمون</b><small id="pfSub">ورود به بخش ساخت بازه از روی مباحث آزمون</small></span>
-            <span class="pf-arrow" id="pfArrow">›</span>
-          </button>
-        </div>
       </aside>
-      <section class="ep-screen" id="examPoolScreen" aria-hidden="true" aria-label="استخر آزمون">
-        <header class="ep-head">
-          <button class="pd-icon-btn" id="examPoolBack" type="button" aria-label="بازگشت">→</button>
-          <div class="ep-title"><b>🎯 استخر آزمون</b><span>تعیین بازه‌های موردنیاز هر مبحث بر اساس آزمون</span></div>
-          <button class="ep-pool-btn" id="epPoolBtn" type="button">📦 <span>استخر بازه‌ها</span><i id="epPoolCount"></i></button>
-        </header>
-        <div class="ep-body">
-          <aside class="ep-exams">
-            <div class="pd-section-title"><span>۱. آزمون را انتخاب کن</span></div>
-            <div id="planExamPicker"></div>
-          </aside>
-          <main class="ep-topics" id="planTopicSetupCard">
-            <div class="pd-section-title"><span>۲. تعداد بازهٔ هر مبحث</span><span class="pd-pill" id="planTopicHint"></span></div>
-            <div id="planTopicSetup"></div>
-          </main>
-        </div>
-      </section>
     </div>
     <!-- ===== ACTIVITY ===== -->
     <section class="view" id="view-activity">
@@ -238,159 +237,127 @@
         <div class="activity-main">
           <div class="seg" id="activityModeSeg">
             <button class="seg-btn active" data-amode="timer">در حال انجام</button>
-            <button class="seg-btn" data-amode="log">انجام شده</button>
-            <button class="seg-btn" data-amode="weekly">جدول هفتگی</button>
-          </div>
-
-          <div id="activityLogPane" class="hidden">
-            <div class="card cal-head">
-              <div class="cal-head-nav">
-                <button id="actPrevDay">‹</button>
-                <div id="actDateTitle">—</div>
-                <button id="actNextDay">›</button>
-              </div>
-              <button class="cal-today-icon" id="actTodayBtn">◉</button>
-            </div>
-            <div class="card">
-              <div class="act-head-row">
-                <div class="card-title">ثبت فعالیت</div>
-                <div class="act-head-icons">
-                  <button class="head-icon-btn sleep" id="openSleepBtn" title="خواب" aria-label="ثبت خواب"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.2 8.2 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg></button>
-                  <button class="head-icon-btn phone" id="openPhoneBtn" title="گوشی" aria-label="ثبت کار با گوشی"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></button>
-                </div>
-              </div>
-              <label class="lbl mt-0">درس / دسته</label>
-              <div class="chips act-subjects-full" id="actSubjects"></div>
-              <label class="lbl">مبحث</label>
-              <input class="input" id="actTopic" placeholder="مثلاً: مشتق، فصل ۳، تست‌های ترکیبی">
-              <div class="grid2 mt-2">
-                <div><label class="lbl">ساعت شروع</label><div id="actStartTime" class="time-pair"></div></div>
-                <div><label class="lbl">ساعت پایان</label><div id="actEndTime" class="time-pair"></div></div>
-              </div>
-              <div class="lbl mb-5">مدت سریع</div>
-              <div class="quick-chips" id="actQuickChips">
-                <button class="quick-chip" data-min="30">۳۰ دقیقه</button>
-                <button class="quick-chip active" data-min="60">۶۰ دقیقه</button>
-                <button class="quick-chip" data-min="90">۹۰ دقیقه</button>
-                <button class="quick-chip" data-min="120">۱۲۰ دقیقه</button>
-              </div>
-              <div class="muted text-center mt-10 fw-600" id="actDuration">مدت: —</div>
-              <div class="toggle-card mt-16" id="actTestsToggleCard">
-                <div><div class="fw-700 fs-13">تست زدم</div></div>
-                <label class="switch"><input type="checkbox" id="actTestsToggle"><span></span></label>
-              </div>
-              <div id="actTestFields" class="hidden mt-12">
-                <div class="grid3">
-                  <input dir="ltr" inputmode="numeric" class="input num-input" id="actCorrect" type="text" placeholder="درست">
-                  <input dir="ltr" inputmode="numeric" class="input num-input" id="actWrong" type="text" placeholder="غلط">
-                  <input dir="ltr" inputmode="numeric" class="input num-input" id="actBlank" type="text" placeholder="نزده">
-                </div>
-                <div class="text-center mt-12 fs-13">درصد: <b id="actPercentLive" class="fs-18 text-acc2">۰٪</b></div>
-              </div>
-              <button class="btn primary mt-16" id="actSave">ثبت فعالیت</button>
-            </div>
+            <button class="seg-btn" data-amode="weekly">انجام شده</button>
           </div>
 
           <div id="activityWeeklyPane" class="hidden">
             <div class="activity-weekly-card" id="activityWeeklyCard">
+              <div class="act-weekly-head">
+                <div>
+                  <div class="act-weekly-title">جدول هفتگی</div>
+                  <div class="act-weekly-sub">روی هر خانه بزن تا فعالیت همان روز همان درس را ثبت یا ویرایش کنی.</div>
+                </div>
+                <div class="act-weekly-actions">
+                  <button class="head-icon-btn sleep" id="openSleepBtn" type="button" title="خواب" aria-label="ثبت خواب"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.2 8.2 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg></button>
+                  <button class="head-icon-btn phone" id="openPhoneBtn" type="button" title="گوشی" aria-label="ثبت کار با گوشی"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></button>
+                  <button class="btn ghost act-weekly-add" id="actWeeklyAdd" type="button">＋ ثبت فعالیت</button>
+                </div>
+              </div>
               <div id="activityWeeklyReport"></div>
             </div>
           </div>
 
           <div id="activityTimerPane">
-            <div class="card unified-tools-card" id="unifiedToolsCard">
-              <div class="timer-block">
-                <div class="timer-mode-tabs">
-                  <button data-tmode="stopwatch" class="active">کرنومتر</button>
-                  <button data-tmode="pomodoro">پومودورو</button>
-                  <button data-tmode="flow">فلو</button>
-                </div>
-                <div id="timerPomodoroSettings" class="timer-settings hidden">
-                  <div class="grid3">
-                    <div>
-                      <label class="lbl mt-0">مطالعه (دقیقه)</label>
-                      <input dir="ltr" inputmode="numeric" class="input timer-num-input num-input" id="pomWork" type="text" min="1" max="180" value="25">
-                    </div>
-                    <div>
-                      <label class="lbl mt-0">استراحت</label>
-                      <input dir="ltr" inputmode="numeric" class="input timer-num-input num-input" id="pomBreak" type="text" min="1" max="60" value="5">
-                    </div>
-                    <div>
-                      <label class="lbl mt-0">تکرار</label>
-                      <input dir="ltr" inputmode="numeric" class="input timer-num-input num-input" id="pomReps" type="text" min="1" max="12" value="4">
-                    </div>
-                  </div>
-                </div>
-                <div id="timerFlowSettings" class="timer-settings hidden">
-                  <div class="grid2">
-                    <div>
-                      <label class="lbl mt-0">مطالعه (دقیقه)</label>
-                      <input dir="ltr" inputmode="numeric" class="input timer-num-input num-input" id="flowStudy" type="text" min="5" max="180" value="60">
-                    </div>
-                    <div>
-                      <label class="lbl mt-0">استراحت</label>
-                      <input dir="ltr" inputmode="numeric" class="input timer-num-input num-input" id="flowBreak" type="text" min="1" max="60" value="10">
-                    </div>
-                  </div>
-                  <div class="muted text-center mt-8 fs-11" id="flowRatioInfo">—</div>
-                </div>
-                <div class="timer-phase-label" id="timerPhaseLabel">آماده</div>
-                <div class="timer-display idle" id="timerDisplay">00:00:00</div>
-                <div class="timer-progress-wrap hidden" id="timerProgressWrap">
-                  <div class="timer-progress-track">
-                    <div class="timer-progress-fill" id="timerProgressFill"></div>
-                  </div>
-                  <div class="timer-progress-meta" id="timerProgressMeta"></div>
-                </div>
-                <div class="timer-controls">
-                  <button class="btn primary" id="timerToggle">▶ شروع</button>
-                  <button class="btn ghost hidden" id="timerPhaseAction"></button>
-                  <button class="btn ghost" id="timerReset">↺ ریست</button>
-                </div>
-              </div>
-              <div class="tools-divider"></div>
-              <div class="test-block">
-                <div class="section-label">شمارنده تست</div>
-                <div class="trk-grid">
-                  <div class="trk-field" data-field="correct">
-                    <div class="trk-label">درست</div>
-                    <div class="trk-keys"><span>Q +</span><span>A −</span></div>
-                    <button class="trk-btn up" data-delta="1" type="button">▲</button>
-                    <input class="trk-input" data-input="correct" type="text" inputmode="numeric" maxlength="4" placeholder="۰">
-                    <button class="trk-btn down" data-delta="-1" type="button">▼</button>
-                  </div>
-                  <div class="trk-field" data-field="wrong">
-                    <div class="trk-label">غلط</div>
-                    <div class="trk-keys"><span>W +</span><span>S −</span></div>
-                    <button class="trk-btn up" data-delta="1" type="button">▲</button>
-                    <input class="trk-input" data-input="wrong" type="text" inputmode="numeric" maxlength="4" placeholder="۰">
-                    <button class="trk-btn down" data-delta="-1" type="button">▼</button>
-                  </div>
-                  <div class="trk-field" data-field="blank">
-                    <div class="trk-label">نزده</div>
-                    <div class="trk-keys"><span>E +</span><span>D −</span></div>
-                    <button class="trk-btn up" data-delta="1" type="button">▲</button>
-                    <input class="trk-input" data-input="blank" type="text" inputmode="numeric" maxlength="4" placeholder="۰">
-                    <button class="trk-btn down" data-delta="-1" type="button">▼</button>
-                  </div>
-                </div>
-                <div class="trk-summary">
-                  <div><span>تعداد کل</span><b id="trkTotal" class="text-violet">۰</b></div>
-                  <div><span>درصد</span><b id="trkPct" class="pct-mute">۰٪</b></div>
-                </div>
-                <div class="trk-coef-row">
-                  <div class="trk-fixed-coef">۱/۳ نمره منفی (کنکور)</div>
-                  <button class="trk-clear-sm" id="trkClear" title="پاک کردن شمارنده">↺</button>
-                </div>
-              </div>
-              <div class="tools-divider"></div>
-              <div class="unified-save-wrap">
-                <button class="btn primary unified-save-btn" id="unifiedSaveBtn" disabled>
-                  ثبت فعالیت
-                </button>
-                <div class="usb-summary" id="unifiedSaveSummary">⏱ بدون زمان &nbsp;•&nbsp; تست نزدم</div>
+            <div id="actTodayBoard"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== FOCUS CHRONOMETER ===== -->
+      <div class="focus-mode" id="focusMode" aria-hidden="true">
+        <div class="fm-backdrop" id="fmBackdrop"></div>
+        <div class="fm-panel" role="region" aria-label="کرنومتر تمرکز">
+          <div class="fm-top">
+            <div class="fm-heading">
+              <span class="fm-dot" id="fmDot"></span>
+              <div>
+                <div class="fm-subj" id="fmSubject">—</div>
+                <div class="fm-topic" id="fmTopic"></div>
               </div>
             </div>
+            <button class="fm-close" id="fmClose" type="button" title="کوچک‌کردن کرنومتر" aria-label="کوچک‌کردن کرنومتر">−</button>
+          </div>
+
+          <div class="fm-chip" id="fmBlockChip">کرنومتر تمرکز</div>
+
+          <div class="fm-stage">
+            <div class="timer-phase-label" id="timerPhaseLabel">آماده</div>
+            <div class="timer-display idle" id="timerDisplay">00:00:00</div>
+            <div class="timer-progress-wrap hidden" id="timerProgressWrap">
+              <div class="timer-progress-track">
+                <div class="timer-progress-fill" id="timerProgressFill"></div>
+              </div>
+              <div class="timer-progress-meta" id="timerProgressMeta"></div>
+            </div>
+          </div>
+
+          <div class="timer-controls fm-controls">
+            <button class="btn primary" id="timerToggle">▶ شروع</button>
+            <button class="btn ghost hidden" id="timerPhaseAction"></button>
+          </div>
+
+          <div class="fm-mode-row">
+            <div class="timer-mode-tabs">
+              <button data-tmode="stopwatch" class="active">کرنومتر</button>
+              <button data-tmode="pomodoro">پومودورو</button>
+            </div>
+          </div>
+          <div id="timerPomodoroSettings" class="timer-settings hidden">
+            <div class="grid3">
+              <div>
+                <label class="lbl mt-0">مطالعه (دقیقه)</label>
+                <input dir="ltr" inputmode="numeric" class="input timer-num-input num-input" id="pomWork" type="text" min="1" max="180" value="25">
+              </div>
+              <div>
+                <label class="lbl mt-0">استراحت</label>
+                <input dir="ltr" inputmode="numeric" class="input timer-num-input num-input" id="pomBreak" type="text" min="1" max="60" value="5">
+              </div>
+              <div>
+                <label class="lbl mt-0">تکرار</label>
+                <input dir="ltr" inputmode="numeric" class="input timer-num-input num-input" id="pomReps" type="text" min="1" max="12" value="4">
+              </div>
+            </div>
+          </div>
+          <div class="fm-tests">
+            <div class="section-label">شمارنده تست</div>
+            <div class="trk-grid">
+              <div class="trk-field" data-field="correct">
+                <div class="trk-label">درست</div>
+                <div class="trk-keys"><span>Q +</span><span>A −</span></div>
+                <button class="trk-btn up" data-delta="1" type="button">▲</button>
+                <input class="trk-input" data-input="correct" type="text" inputmode="numeric" maxlength="4" placeholder="۰">
+                <button class="trk-btn down" data-delta="-1" type="button">▼</button>
+              </div>
+              <div class="trk-field" data-field="wrong">
+                <div class="trk-label">غلط</div>
+                <div class="trk-keys"><span>W +</span><span>S −</span></div>
+                <button class="trk-btn up" data-delta="1" type="button">▲</button>
+                <input class="trk-input" data-input="wrong" type="text" inputmode="numeric" maxlength="4" placeholder="۰">
+                <button class="trk-btn down" data-delta="-1" type="button">▼</button>
+              </div>
+              <div class="trk-field" data-field="blank">
+                <div class="trk-label">نزده</div>
+                <div class="trk-keys"><span>E +</span><span>D −</span></div>
+                <button class="trk-btn up" data-delta="1" type="button">▲</button>
+                <input class="trk-input" data-input="blank" type="text" inputmode="numeric" maxlength="4" placeholder="۰">
+                <button class="trk-btn down" data-delta="-1" type="button">▼</button>
+              </div>
+            </div>
+            <div class="trk-summary">
+              <div><span>تعداد کل</span><b id="trkTotal" class="text-violet">۰</b></div>
+              <div><span>درصد</span><b id="trkPct" class="pct-mute">۰٪</b></div>
+            </div>
+            <div class="trk-coef-row">
+              <button class="trk-clear-sm" id="trkClear" type="button" title="پاک کردن شمارنده">↺ پاک‌کردن</button>
+            </div>
+          </div>
+
+          <div class="unified-save-wrap fm-save">
+            <div class="fm-save-actions">
+              <button class="btn primary unified-save-btn" id="unifiedSaveBtn" disabled>ثبت فعالیت</button>
+              <button class="fm-cancel" id="fmCancel" type="button">لغو بدون ثبت</button>
+            </div>
+            <div class="usb-summary" id="unifiedSaveSummary">⏱ بدون زمان &nbsp;•&nbsp; 📝 تست نزدم</div>
           </div>
         </div>
       </div>
@@ -436,6 +403,10 @@
                   <button class="mini-btn" id="newExamBtn" type="button">+ آزمون جدید</button>
                 </div>
               </div>
+              <div class="exam-list-kind-seg" role="tablist" aria-label="نوع آزمون">
+                <button type="button" class="active" data-exam-list-kind="mock" role="tab" aria-selected="true">آزمون‌های آزمایشی</button>
+                <button type="button" data-exam-list-kind="topical" role="tab" aria-selected="false">آزمون‌های مبحثی</button>
+              </div>
               <div id="examsList"></div>
             </div>
           </div>
@@ -449,6 +420,21 @@
       <div class="exam-sidebar-backdrop" id="examSidebarBackdrop" hidden></div>
       <button type="button" id="gaFilterToggle" class="ga-filter-fab" aria-label="نمایش فیلترهای تحلیل" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 12 21l-9-9V4h8l9.6 9.4a1.4 1.4 0 0 1 0 2Z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg></button>
       <div id="gaFilterBackdrop" class="ga-filter-backdrop" hidden></div>
+      <div id="examOverlay">
+        <div class="exam-overlay-inner">
+          <header class="exam-overlay-header">
+            <div class="d-flex items-center gap-8 min-w-0">
+              <div class="exam-overlay-logo">📝</div>
+              <div class="min-w-0"><div id="examOverlayTitle" class="exam-overlay-title">—</div><div id="examOverlaySub" class="exam-overlay-sub">—</div></div>
+            </div>
+            <div class="d-flex gap-6 items-center flex-none">
+              <button id="examSettingsBtn" class="exam-ov-icon-btn exam-ov-icon-btn-settings" title="تنظیمات مباحث آزمون">⚙</button>
+              <button id="closeExamOverlay" class="exam-ov-icon-btn exam-ov-icon-btn-close">✕</button>
+            </div>
+          </header>
+          <main id="examOverlayBody"></main>
+        </div>
+      </div>
     </section>
 
     <!-- ===== OVERVIEW / SUBJECT PROGRESS ===== -->
@@ -479,6 +465,16 @@
     </section>
   </main>
 
+  <div class="focus-mini-bar" id="focusMiniBar" aria-hidden="true">
+    <span class="focus-mini-dot" id="focusMiniDot"></span>
+    <div class="focus-mini-task">
+      <b id="focusMiniSubject">—</b>
+      <span id="focusMiniTopic">در حال مطالعه</span>
+    </div>
+    <time id="focusMiniTime" dir="ltr">00:00:00</time>
+    <button type="button" id="focusMiniResume">ادامهٔ تمرکز</button>
+  </div>
+
   <nav class="nav">
     <button class="nav-btn active" data-view="dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>داشبورد</span></button>
     <button class="nav-btn" data-view="plan"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span>برنامه ریزی</span></button>
@@ -486,23 +482,6 @@
     <button class="nav-btn" data-view="exam"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg><span>آزمون</span></button>
     <button class="nav-btn" data-view="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg><span>پیشرفت دروس</span></button>
   </nav>
-</div>
-
-<!-- ===== EXAM OVERLAY ===== -->
-<div id="examOverlay">
-  <div class="exam-overlay-inner">
-    <header class="exam-overlay-header">
-      <div class="d-flex items-center gap-8 min-w-0">
-        <div class="exam-overlay-logo">📝</div>
-        <div class="min-w-0"><div id="examOverlayTitle" class="exam-overlay-title">—</div><div id="examOverlaySub" class="exam-overlay-sub">—</div></div>
-      </div>
-      <div class="d-flex gap-6 items-center flex-none">
-        <button id="examSettingsBtn" class="exam-ov-icon-btn exam-ov-icon-btn-settings" title="تنظیمات مباحث آزمون">⚙</button>
-        <button id="closeExamOverlay" class="exam-ov-icon-btn exam-ov-icon-btn-close">✕</button>
-      </div>
-    </header>
-    <main id="examOverlayBody"></main>
-  </div>
 </div>
 
 <!-- ===== EXAM COMPARE OVERLAY — chrome lives in the shared app topbar ===== -->
@@ -700,6 +679,7 @@
           </div>
           <div id="examSettingsBody" class="hidden">
             <div class="setting-row"><div class="sr-label">نام پیشفرض آزمون</div><div class="sr-control"><input class="input input-md" type="text" id="setExamName" value="آزمون آزمایشی"></div></div>
+            <div class="setting-row"><div class="sr-label">آزمون آزمایشی</div><div class="sr-control"><select class="input input-md" id="setExamProvider"><option value="maz">ماز</option><option value="ghalamchi">قلمچی</option></select></div></div>
             <div class="setting-row"><div class="sr-label">مدت پیشفرض (ساعت)</div><div class="sr-control"><input dir="ltr" inputmode="numeric" class="input input-sm num-input" type="text" id="setExamDuration" min="0.5" max="6" step="0.5" value="3"></div></div>
           </div>
           <div class="err-sep"></div>

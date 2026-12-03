@@ -46,7 +46,7 @@ def install_manifest() -> bool:
 
 def main() -> None:
     files = copy_tree(TEMPLATES / "java", APP / "java")
-    for folder in ("layout", "xml", "values"):
+    for folder in ("layout", "xml", "values", "drawable"):
         files += copy_tree(TEMPLATES / "res" / folder, APP / "res" / folder)
     manifest_changed = install_manifest()
     print(f"Copied {files} widget source/resource files into {APP}")

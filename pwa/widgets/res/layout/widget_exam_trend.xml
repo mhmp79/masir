@@ -1,5 +1,5 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/widget_card" android:padding="12dp">
-  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/widget_text" android:textSize="12sp" android:textStyle="bold" android:text="تراز آزمونها" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_card_background" android:padding="14dp" android:layoutDirection="rtl">
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/widget_primary" android:textSize="12sp" android:textStyle="bold" android:text="تراز آزمون‌ها" />
   <TextView android:id="@+id/widget_empty" android:layout_width="match_parent" android:layout_height="wrap_content"  android:textSize="10sp" android:textColor="@color/widget_muted" />
   
   <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp">

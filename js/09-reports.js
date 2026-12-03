@@ -125,10 +125,67 @@ function weeklyReportShellHTML(innerTable){
     </div>`;
 }
 
+/* ---------- جدول هفتگی فشرده (بخش «انجام شده») ---------- */
+function buildWeeklyCompactHTML(data){
+  const todayKey=TODAY_KEY;
+  const maxCell=Math.max(1,...data.subjects.flatMap(x=>x.days.map(d=>d.time||0)),...data.otherData.map(d=>d.time||0));
+  const heat=(c,min)=>{
+    if(!min) return '';
+    const a=Math.round(36+(min/maxCell)*150);
+    return `background:${c}${a.toString(16).padStart(2,'0')}`;
+  };
+  const shortName=n=>{const t=String(n).trim();return t.length>9?t.split(/\s+/)[0]:t;};
+  const head=data.dayInfo.map((d,i)=>`<div class="wk-h${data.keys[i]===todayKey?' today':''}"><span>${d.dayName.charAt(0)}</span><b>${fa(d.dateNum)}</b></div>`).join('');
+  const testsText=o=>(o&&o.t>0)?`<span class="wk-tests">د${fa(o.c)} غ${fa(o.w)} ن${fa(o.b)}</span>`:'';
+  const rowHtml=(name,color,days,total,editable)=>{
+    const cells=days.map((d,i)=>{
+      const k=data.keys[i];const t=d.time||0;
+      return `<div class="wk-c${editable?' editable':''}${t?'':' empty'}" data-subj="${esc(name)}" data-key="${k}" style="${heat(color,t)}">${t?`<b>${hmTotalStr(t)}</b>${testsText(d)}`:''}</div>`;
+    }).join('');
+    const totalTime=total&&total.time?hmTotalStr(total.time):'—';
+    return `<div class="wk-row"><div class="wk-n"><i style="background:${color}"></i>${esc(shortName(name))}</div>${cells}<div class="wk-t"><b>${totalTime}</b>${testsText(total)}</div></div>`;
+  };
+  const rows=data.subjects.map(s=>rowHtml(s.name,s.color,s.days,s.total,s.name!==EXAM_SUBJECT)).join('');
+  const otherCells=data.otherData.map((d,i)=>{
+    const k=data.keys[i];const t=d.time||0;
+    return `<div class="wk-c editable${t?'':' empty'}" data-subj="${esc(OTHER_SUBJECT)}" data-key="${k}" style="${heat(OTHER_COLOR,t)}">${t?`<b>${hmTotalStr(t)}</b>`:''}</div>`;
+  }).join('');
+  const otherRow=`<div class="wk-row"><div class="wk-n"><i style="background:${OTHER_COLOR}"></i>${esc(OTHER_SUBJECT)}</div>${otherCells}<div class="wk-t"><b>${data.otherTotalTime>0?hmTotalStr(data.otherTotalTime):'—'}</b></div></div>`;
+  const totalCells=data.dailyTotals.map(d=>{
+    const t=d.time||0;
+    return `<div class="wk-c${t?'':' empty'}">${t?`<b>${hmTotalStr(t)}</b>${testsText(d)}`:''}</div>`;
+  }).join('');
+  const sumRow=`<div class="wk-row wk-sum"><div class="wk-n">مجموع</div>${totalCells}<div class="wk-t"><b>${data.grand.time?hmTotalStr(data.grand.time):'—'}</b>${testsText(data.grand)}</div></div>`;
+  const sleepCells=data.dailySleep.map((d,i)=>`<div class="wk-c info" data-sleep-key="${data.keys[i]}">${d.total?`😴 ${hmTotalStr(d.total)}`:''}</div>`).join('');
+  const sleepRow=`<div class="wk-row wk-info"><div class="wk-n">😴 خواب</div>${sleepCells}<div class="wk-t"><b>${data.sleepWeekly>0?hmTotalStr(data.sleepWeekly):'—'}</b></div></div>`;
+  const phoneCells=data.dailyPhone.map((d,i)=>`<div class="wk-c info" data-phone-key="${data.keys[i]}">${d.total?`📱 ${hmTotalStr(d.total)}`:''}</div>`).join('');
+  const phoneRow=`<div class="wk-row wk-info"><div class="wk-n">📱 گوشی</div>${phoneCells}<div class="wk-t"><b>${data.phoneWeekly>0?hmTotalStr(data.phoneWeekly):'—'}</b></div></div>`;
+  const chips=`<div class="wk-chips"><div><b>${hmTotalStr(data.grand.time)}</b><span>مطالعه</span></div><div><b>${fa(data.grand.t)}</b><span>تست</span></div><div><b>${fa(data.grand.pct)}٪</b><span>درصد</span></div></div>`;
+  return `${chips}<div class="wk-grid"><div class="wk-row wk-head"><div class="wk-n"></div>${head}<div class="wk-t">جمع</div></div>${rows}${otherRow}${sumRow}${sleepRow}${phoneRow}</div>`;
+}
+function weeklyCompactShellHTML(inner){
+  const isCurrent=wrWeekStart()>=weekStartJdn(TODAY_JDN);
+  const disabled=isCurrent?' disabled':'';
+  const todayHidden=isCurrent?' hidden':'';
+  return `
+    <div class="cwr-shell wk-shell">
+      <div class="cwr-nav">
+        <button class="wr-nav-btn cwr-prev" type="button" aria-label="هفتهٔ قبل">‹</button>
+        <div class="cwr-center">
+          <div class="cwr-label">${esc(wrWeekRangeText())}</div>
+          <button class="wr-today-btn cwr-today" type="button"${todayHidden}>هفته جاری</button>
+        </div>
+        <button class="wr-nav-btn cwr-next" type="button"${disabled} aria-label="هفتهٔ بعد">›</button>
+      </div>
+      <div class="cwr-body wk-body">${inner}</div>
+    </div>`;
+}
 function renderWeeklyReportInto(container){
   if(!container) return;
   const data=computeWeeklyData();
-  container.innerHTML=weeklyReportShellHTML(buildWeeklyTableHTML(data));
+  container.innerHTML=container.id==='activityWeeklyReport'
+    ? weeklyCompactShellHTML(buildWeeklyCompactHTML(data))
+    : weeklyReportShellHTML(buildWeeklyTableHTML(data));
   const prev=container.querySelector('.cwr-prev');
   const next=container.querySelector('.cwr-next');
   const today=container.querySelector('.cwr-today');
@@ -154,7 +211,7 @@ function openWeeklyReport(){
 let cellEditorState=null;
 
 document.addEventListener('click',(e)=>{
-  const cell=e.target.closest('.cwr-body .day-cell.editable[data-subj]');
+  const cell=e.target.closest('.cwr-body .day-cell.editable[data-subj], .cwr-body .wk-c.editable[data-subj]');
   if(cell){ if(cell.dataset.subj===EXAM_SUBJECT) return; openCellEditor(cell.dataset.subj,cell.dataset.key); return; }
   const sleepCell=e.target.closest('.cwr-body [data-sleep-key]');
   if(sleepCell){ openSleepModal(jdnFromKey(sleepCell.dataset.sleepKey)); return; }
@@ -209,6 +266,7 @@ function openCellEditor(subjName,dayKey){
     state.activities.push(...newActs);
     save();closeModal();
     renderWeeklyReport();renderDashboard();renderActivityList();renderPlanCalendar();
+    if(typeof renderTodayBoard==='function') renderTodayBoard();
     if(document.getElementById('view-plan')&&document.getElementById('view-plan').classList.contains('active')&&typeof planViewMode!=='undefined'&&planViewMode==='timeline'&&typeof renderBlocks==='function')renderBlocks();
     toast('ذخیره شد ✓');
   };

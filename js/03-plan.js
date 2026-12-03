@@ -44,6 +44,7 @@ let tlSelectedKey = TODAY_KEY;
 let volumeSelectedKey = TODAY_KEY;
 let examSelectedId = null;
 let examTopicSetup = {};
+let examPoolMobileMode = 'exam';
 let dragState = null;
 let createDragState = null;
 let resizeState = null;
@@ -67,6 +68,27 @@ var planViewMode = 'timeline';
 
 function syncCompat() {
   planViewMode = planView === 'timeline' ? 'timeline' : 'volume';
+}
+
+function selectPlanView(view) {
+  if (!['timeline', 'subjects', 'pool'].includes(view)) return false;
+  if (isPlanDrawerOpen()) closePlanDrawer();
+  planView = view;
+  if (view === 'pool') examPoolMobileMode = 'exam';
+  placePlanDrawer();
+  document.querySelectorAll('#planViewSeg .seg-btn[data-view]').forEach(button =>
+    button.classList.toggle('active', button.dataset.view === view));
+  syncCompat();
+  if (view === 'pool') {
+    renderExamPicker();
+    renderTopicSetup();
+    renderPool();
+    document.querySelectorAll('#epMobileTabs [data-ep-mode]').forEach(button =>
+      button.classList.toggle('active', button.dataset.epMode === examPoolMobileMode));
+  }
+  renderViewContent();
+  if (view === 'pool' && isPlanDrawerDocked()) openPlanDrawer();
+  return true;
 }
 
 function timelineContainsToday() {
@@ -126,11 +148,12 @@ function toggleDone(id) {
         minutes: s.durMin, tests: null, ts: Date.now()
       };
       state.activities.push(act);
-      s.done = true;
-      s.doneAt = Date.now();
-      s.activityId = act.id;
+      state.sessions = state.sessions.filter(x => x.id !== id);
       save();
-      toast('به فعالیت تبدیل شد ✓');
+      renderPlan();
+      renderDashboard();
+      renderTodayBoard();
+      toast('فعالیت ثبت و بازه از برنامه حذف شد');
     } else {
       registerAsActivity(s);
     }
@@ -144,6 +167,7 @@ function toggleDone(id) {
 }
 
 function registerAsActivity(s) {
+  const sessionId = s.id;
   const dateKey = s.date || TODAY_KEY;
   const startMin = 16 * 60;
   const act = {
@@ -151,26 +175,24 @@ function registerAsActivity(s) {
     startMin, endMin: Math.min(1440, startMin + s.durMin),
     minutes: s.durMin, tests: null, ts: Date.now()
   };
-  state.activities.push(act);
-  s.done = true;
-  s.doneAt = Date.now();
-  s.activityId = act.id;
-  if (!s.date) s.date = dateKey;
-  if (s.startMin == null) s.startMin = startMin;
-  save();
   if (typeof openEditActivityModal === 'function') {
     openEditActivityModal(act, () => {
       const still = state.activities.find(a => a.id === act.id);
-      if (!still) { s.done = false; s.doneAt = null; s.activityId = null; }
-      else { s.date = act.date; s.startMin = act.startMin; s.durMin = act.minutes; }
+      if (still) state.sessions = state.sessions.filter(x => x.id !== sessionId);
       save();
       renderPlan();
       renderDashboard();
+      renderTodayBoard();
+      if (still) toast('فعالیت ثبت و بازه از برنامه حذف شد');
     });
   } else {
+    state.activities.push(act);
+    state.sessions = state.sessions.filter(x => x.id !== sessionId);
+    save();
     renderPlan();
     renderDashboard();
-    toast('در فعالیت‌ها ثبت شد');
+    renderTodayBoard();
+    toast('فعالیت ثبت و بازه از برنامه حذف شد');
   }
 }
 
@@ -213,6 +235,8 @@ function renderPlan() {
   renderTopicSetup();
   renderCalendar();
   renderViewContent();
+  placePlanDrawer();
+  if (planView === 'pool' && isPlanDrawerDocked() && !isPlanDrawerOpen()) openPlanDrawer();
 }
 
 /* ============ POOL (داخل همبرگر منوی سمت چپ) ============ */
@@ -238,12 +262,12 @@ function renderPoolRow(x) {
 
 function renderPool() {
   const box = document.getElementById('planPool');
-  if (!box) return;
+  const inlineBox = document.getElementById('planPoolInline');
+  const boxes = [box, inlineBox].filter(Boolean);
+  if (!boxes.length) return;
   const pool = poolSessions();
   const countEl = document.getElementById('planPoolCount');
   if (countEl) countEl.textContent = pool.length ? fa(pool.length) : '';
-  const epc = document.getElementById('epPoolCount');
-  if (epc) epc.textContent = pool.length ? fa(pool.length) : '';
   const badge = document.getElementById('planMenuBadge');
   if (badge) { badge.textContent = pool.length ? fa(pool.length) : ''; badge.classList.toggle('show', pool.length > 0); }
   const sum = document.getElementById('pdSummary');
@@ -251,13 +275,21 @@ function renderPool() {
     const mins = pool.reduce((a, x) => a + (x.durMin || 0), 0);
     sum.textContent = pool.length ? `${fa(pool.length)} بازه • ${hoursLabel(mins)} ساعت` : 'بازه‌ای در استخر نیست';
   }
+  const inlineCount = document.getElementById('epPoolInlineCount');
+  if (inlineCount) inlineCount.textContent = pool.length ? fa(pool.length) : '';
+  const inlineSummary = document.getElementById('epInlinePoolSummary');
+  if (inlineSummary) {
+    const mins = pool.reduce((a, x) => a + (x.durMin || 0), 0);
+    inlineSummary.textContent = pool.length ? `${fa(pool.length)} بازه • ${hoursLabel(mins)} ساعت` : 'بازه‌ای در استخر نیست';
+  }
 
   if (!pool.length) {
-    box.innerHTML = `<div class="pd-empty" data-drop-pool>
+    const emptyHtml = `<div class="pd-empty" data-drop-pool>
       <div class="pd-empty-ico">📦</div>
       <b>استخر خالی است</b>
-      <span>با «+ بازه جدید» یک بازه بساز، یا از «استخر آزمون» پایین همین منو، بازه‌های هر مبحث را بر اساس آزمون تعیین کن.</span>
+      <span>با «+ بازه جدید» یک بازه بساز، یا در بخش «آزمونی» بازه‌های هر مبحث را بر اساس آزمون تعیین کن.</span>
     </div>`;
+    boxes.forEach(target => { target.innerHTML = emptyHtml; });
     return;
   }
 
@@ -288,17 +320,18 @@ function renderPool() {
     </div>`;
   }).join('');
 
-  box.innerHTML = `<div class="pool-drop-wrap" data-drop-pool>${groupsHtml}</div>`;
-
-  box.querySelectorAll('[data-pool-group]').forEach(head => {
-    head.onclick = () => {
-      const subj = head.dataset.poolGroup;
-      if (collapsedPoolSubjects.has(subj)) collapsedPoolSubjects.delete(subj);
-      else collapsedPoolSubjects.add(subj);
-      renderPool();
-    };
+  boxes.forEach(target => {
+    target.innerHTML = `<div class="pool-drop-wrap" data-drop-pool>${groupsHtml}</div>`;
+    target.querySelectorAll('[data-pool-group]').forEach(head => {
+      head.onclick = () => {
+        const subj = head.dataset.poolGroup;
+        if (collapsedPoolSubjects.has(subj)) collapsedPoolSubjects.delete(subj);
+        else collapsedPoolSubjects.add(subj);
+        renderPool();
+      };
+    });
+    bindCardsInContainer(target);
   });
-  bindCardsInContainer(box);
 }
 
 /* بازه‌هایی را که جایی برایشان نیست (یا خارج از برنامه رها شده‌اند) به استخر برمی‌گرداند. */
@@ -335,7 +368,7 @@ function placePlanDrawer() {
     if (d.parentElement !== side) side.insertBefore(d, side.firstChild);
     d.classList.add('docked');
   } else {
-    if (d.parentElement !== root) root.insertBefore(d, document.getElementById('examPoolScreen'));
+    if (d.parentElement !== root) root.appendChild(d);
     d.classList.remove('docked');
     side?.classList.remove('pool-docked-open');
   }
@@ -345,6 +378,8 @@ function openPlanDrawer() {
   if (!d) return;
   placePlanDrawer();
   renderPool();
+  d.classList.remove('open');
+  void d.offsetWidth;
   d.classList.add('open');
   d.setAttribute('aria-hidden', 'false');
   document.getElementById('planMenuBtn')?.setAttribute('aria-expanded', 'true');
@@ -363,33 +398,7 @@ function closePlanDrawer() {
   document.getElementById('planDrawerBackdrop')?.classList.remove('show');
   document.getElementById('planMenuBtn')?.setAttribute('aria-expanded', 'false');
   document.querySelector('.plan-side')?.classList.remove('pool-docked-open');
-  if (!isExamPoolScreenOpen()) document.body.classList.remove('pd-lock');
-}
-
-/* ============ EXAM POOL SCREEN (بخش مستقل استخر آزمون) ============ */
-function isExamPoolScreenOpen() {
-  const e = document.getElementById('examPoolScreen');
-  return !!e && e.classList.contains('open');
-}
-function openExamPoolScreen() {
-  const e = document.getElementById('examPoolScreen');
-  if (!e) return;
-  closePlanDrawer();
-  renderExamPicker();
-  renderTopicSetup();
-  renderPool();
-  e.classList.add('open');
-  e.setAttribute('aria-hidden', 'false');
-  document.body.classList.add('pd-lock');
-  const body = e.querySelector('.ep-body');
-  if (body) body.scrollTop = 0;
-}
-function closeExamPoolScreen() {
-  const e = document.getElementById('examPoolScreen');
-  if (!e) return;
-  e.classList.remove('open');
-  e.setAttribute('aria-hidden', 'true');
-  if (!isPlanDrawerOpen()) document.body.classList.remove('pd-lock');
+  document.body.classList.remove('pd-lock');
 }
 
 /* کشیدن روی فضاهای خالی استخر هم اسکرول میکند (علاوه بر تاچ و چرخ ماوس). */
@@ -435,7 +444,7 @@ function renderExamPicker() {
   if (!exams.length) {
     box.innerHTML = `<div class="pd-hint"><div class="pd-hint-ico">🗓️</div><b>آزمونی در پیش نیست</b><span>اول در تب آزمون، آزمون و مباحثش را اضافه کن.</span><button class="mini-btn" id="goExamBtn" type="button">رفتن به تب آزمون ←</button></div>`;
     const btn = document.getElementById('goExamBtn');
-    if (btn) btn.onclick = () => { closeExamPoolScreen(); closePlanDrawer(); switchView('exam'); };
+    if (btn) btn.onclick = () => { selectPlanView('timeline'); closePlanDrawer(); switchView('exam'); };
     return;
   }
   if (examSelectedId && !exams.some(e => e.id === examSelectedId)) examSelectedId = null;
@@ -456,9 +465,6 @@ function renderExamPicker() {
       if (examSelectedId) loadExamTopics(); else examTopicSetup = {};
       renderExamPicker();
       renderTopicSetup();
-      if (examSelectedId) setTimeout(() => {
-        document.getElementById('planTopicSetupCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 60);
     };
   });
 }
@@ -522,7 +528,12 @@ function renderTopicSetup() {
     if (hint) hint.textContent = '';
     box.innerHTML = `<div class="pd-hint"><div class="pd-hint-ico">📭</div><b>این آزمون مبحثی ندارد</b><button class="mini-btn mt-6" id="goExamSettingsBtn" type="button">تنظیمات آزمون ←</button></div>`;
     const btn = document.getElementById('goExamSettingsBtn');
-    if (btn) btn.onclick = () => { closeExamPoolScreen(); closePlanDrawer(); switchView('exam'); };
+    if (btn) btn.onclick = () => {
+      const examId = examSelectedId;
+      closePlanDrawer();
+      switchView('exam');
+      if (examId && typeof openExamSettingsModal === 'function') openExamSettingsModal(examId);
+    };
     return;
   }
 
@@ -699,13 +710,9 @@ function renderCalendar() {
   const seg = document.getElementById('planViewSeg');
   if (seg) {
     seg.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-view]');
+      const b = e.target.closest('.seg-btn[data-view]');
       if (!b) return;
-      document.querySelectorAll('#planViewSeg button').forEach(x =>
-        x.classList.toggle('active', x.dataset.view === b.dataset.view));
-      planView = b.dataset.view;
-      syncCompat();
-      renderViewContent();
+      selectPlanView(b.dataset.view);
     });
   }
 
@@ -726,6 +733,19 @@ function renderCalendar() {
 
   const addBtn = document.getElementById('planAddBtn');
   if (addBtn) addBtn.onclick = () => openSessionEditor(null, { examId: examSelectedId });
+  const inlineAddBtn = document.getElementById('planPoolInlineAddBtn');
+  if (inlineAddBtn) inlineAddBtn.onclick = () => openSessionEditor(null);
+  const examMobileTabs = document.getElementById('epMobileTabs');
+  if (examMobileTabs) examMobileTabs.addEventListener('click', event => {
+    const button = event.target.closest('[data-ep-mode]');
+    if (!button) return;
+    examPoolMobileMode = button.dataset.epMode;
+    examMobileTabs.querySelectorAll('[data-ep-mode]').forEach(tab =>
+      tab.classList.toggle('active', tab === button));
+    const body = document.querySelector('#examPoolScreen .ep-body');
+    if (body) body.dataset.mobileMode = examPoolMobileMode;
+    renderPool();
+  });
 
   const prevBtn = document.getElementById('planCalPrev');
   const nextBtn = document.getElementById('planCalNext');
@@ -748,24 +768,21 @@ document.addEventListener('touchmove', (e) => {
   if (root && root.parentElement !== document.body) document.body.appendChild(root);
 
   placePlanDrawer();
-  poolDockMQ.addEventListener('change', () => { closePlanDrawer(); placePlanDrawer(); });
+  poolDockMQ.addEventListener('change', () => {
+    closePlanDrawer();
+    placePlanDrawer();
+    if (planView === 'pool' && isPlanDrawerDocked()) openPlanDrawer();
+  });
   const menuBtn = document.getElementById('planMenuBtn');
   if (menuBtn) menuBtn.onclick = () => { if (isPlanDrawerOpen()) closePlanDrawer(); else openPlanDrawer(); };
   const closeBtn = document.getElementById('planDrawerClose');
   if (closeBtn) closeBtn.onclick = () => closePlanDrawer();
   const backdrop = document.getElementById('planDrawerBackdrop');
   if (backdrop) backdrop.onclick = () => closePlanDrawer();
-  const footBtn = document.getElementById('planExamPoolBtn');
-  if (footBtn) footBtn.onclick = () => openExamPoolScreen();
-  const epBack = document.getElementById('examPoolBack');
-  if (epBack) epBack.onclick = () => closeExamPoolScreen();
-  const epPool = document.getElementById('epPoolBtn');
-  if (epPool) epPool.onclick = () => { closeExamPoolScreen(); openPlanDrawer(); };
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (document.getElementById('modalBackdrop')?.classList.contains('show')) return;
-    if (isExamPoolScreenOpen()) closeExamPoolScreen();
-    else if (isPlanDrawerOpen()) closePlanDrawer();
+    if (isPlanDrawerOpen() && planView !== 'pool') closePlanDrawer();
   });
 
   /* کشیدن منو به سمت چپ (با انگشت یا ماوس روی فضای خالی) آن را می‌بندد. */
@@ -792,8 +809,11 @@ function renderViewContent() {
   const box = document.getElementById('planMain');
   if (!box) return;
   const viewEl = document.getElementById('view-plan');
+  const examScreen = document.getElementById('examPoolScreen');
   if (viewEl) viewEl.dataset.planView = planView;
-  /* تب استخر محتوای خود را در #planPoolView نگه میدارد؛ بقیه نماها planMain را پر میکنند. */
+  if (examScreen) examScreen.setAttribute('aria-hidden', String(planView !== 'pool'));
+  const examBody = document.querySelector('#examPoolScreen .ep-body');
+  if (examBody) examBody.dataset.mobileMode = examPoolMobileMode;
   if (planView === 'pool') { box.innerHTML = ''; return; }
   try {
     if (planView === 'timeline') renderTimeline(box);
@@ -3102,4 +3122,3 @@ function openPlanActivityInfo(actId) {
   syncCompat();
   renderPlan();
 })();
-

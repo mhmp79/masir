@@ -6,7 +6,8 @@
    ============================================================ */
 
 let examShowPast=false;
-let examMainTab='results';
+let examListKind='mock';
+let examMainTab='analysis';
 let examAnswerMode=false;
 let examKeyboardMode=false;
 let examCursorIndex=0;
@@ -251,7 +252,7 @@ function syncExamResultsFromAnswers(exam){
   });
   exam.subjects=Object.keys(subjects).length?subjects:null;
   exam.hasResults=Object.keys(subjects).length>0;
-  exam.includedSubjects=state.subjects.filter(subject=>subject.type==='specialized').map(subject=>subject.name);
+  if(exam.kind!=='topical')exam.includedSubjects=state.subjects.filter(subject=>subject.type==='specialized').map(subject=>subject.name);
   if(exam.hasResults)exam.resultsSource='answers';
   else delete exam.resultsSource;
 }
@@ -300,6 +301,7 @@ function renderExamRoadmap(){
   }
   const colors=['#a78bfa','#22d3ee','#34d399','#fbbf24','#fb7185','#60a5fa'];
   const upcoming=state.exams
+    .filter(e=>e.kind!=='topical')
     .map(e=>({...e,jdn:jdnFromKey(e.date)}))
     .filter(e=>e.jdn>=TODAY_JDN)
     .sort((a,b)=>a.jdn-b.jdn);
@@ -350,7 +352,7 @@ function examCardHTML(e){
   const needNotes=examNeedsAttention(e).length;
   const starredCount=validQs.filter(q=>q.starred).length;
   const badges=[];
-  if(e.hasResults&&e.totalTaraz)badges.push(`<span class="ec-badge taraz">تراز ${fa(Math.round(e.totalTaraz))}</span>`);
+  if(e.kind!=='topical'&&e.hasResults&&e.totalTaraz)badges.push(`<span class="ec-badge taraz">تراز ${fa(Math.round(e.totalTaraz))}</span>`);
   if(answered>0&&total>0){
     if(answered===total){
       badges.push('<span class="ec-badge answers-complete">پاسخ ثبت شده</span>');
@@ -361,14 +363,22 @@ function examCardHTML(e){
   }
   if(starredCount>0)badges.push(`<span class="ec-badge starred">⭐ ${fa(starredCount)}</span>`);
   const jd=parseKey(e.date);
-  return`<div class="exam-card" data-id="${e.id}"><div class="exam-card-top"><div class="exam-card-main"><div class="exam-card-name">${esc(e.name)}</div><div class="exam-card-date">${fa(jd.jd)} ${MONTHS[jd.jm-1]} • ${minToStr(e.startMin)} تا ${minToStr(e.endMin)}</div></div><div class="exam-card-emoji">📝</div></div><div class="exam-card-badges">${badges.join('')}</div>${needNotes?`<div class="exam-card-attn">📝 ${fa(needNotes)} سوال نیازمند توجه</div>`:''}</div>`;
+  const typeLabel=e.kind==='topical'?'آزمون مبحثی':(e.provider==='ghalamchi'?'قلمچی':'ماز');
+  return`<div class="exam-card" data-id="${e.id}"><div class="exam-card-top"><div class="exam-card-main"><div class="exam-card-name">${esc(e.name)}</div><div class="exam-card-date">${fa(jd.jd)} ${MONTHS[jd.jm-1]} • ${minToStr(e.startMin)} تا ${minToStr(e.endMin)}</div></div><div class="exam-card-emoji">📝</div></div><div class="exam-card-badges"><span class="ec-badge exam-kind">${esc(typeLabel)}</span>${badges.join('')}</div>${needNotes?`<div class="exam-card-attn">📝 ${fa(needNotes)} سوال نیازمند توجه</div>`:''}</div>`;
 }
 function renderExamsList(){
   const box=document.getElementById('examsList');
   if(!box)return;
-  const upcoming=state.exams.filter(e=>jdnFromKey(e.date)>=TODAY_JDN)
+  const kindButton=document.querySelectorAll('[data-exam-list-kind]');
+  kindButton.forEach(button=>{
+    const active=button.dataset.examListKind===examListKind;
+    button.classList.toggle('active',active);
+    button.setAttribute('aria-selected',String(active));
+  });
+  const examsOfKind=state.exams.filter(exam=>examListKind==='topical'?exam.kind==='topical':exam.kind!=='topical');
+  const upcoming=examsOfKind.filter(e=>jdnFromKey(e.date)>=TODAY_JDN)
     .sort((a,b)=>jdnFromKey(a.date)-jdnFromKey(b.date));
-  const past=state.exams.filter(e=>jdnFromKey(e.date)<TODAY_JDN)
+  const past=examsOfKind.filter(e=>jdnFromKey(e.date)<TODAY_JDN)
     .sort((a,b)=>jdnFromKey(b.date)-jdnFromKey(a.date));
   const pastBtn=document.getElementById('pastExamsBtn');
   if(pastBtn){
@@ -377,12 +387,17 @@ function renderExamsList(){
   }
   const list=examShowPast?past:upcoming;
   if(!list.length){
-    box.innerHTML=`<div class="exam-empty"><b>${examShowPast?'آزمون دادهشدهای نیست':'آزمون پیشرویی نیست'}</b>${examShowPast?'پس از برگزاری آزمونها اینجا دیده میشوند.':'با دکمه «آزمون جدید» شروع کن.'}</div>`;
+    const kindLabel=examListKind==='topical'?'مبحثی':'آزمایشی';
+    box.innerHTML=`<div class="exam-empty"><b>${examShowPast?`آزمون ${kindLabel} برگزارشدهای نیست`:`آزمون ${kindLabel} پیشرویی نیست`}</b>${examShowPast?'پس از برگزاری آزمونها اینجا دیده میشوند.':'با دکمه «آزمون جدید» شروع کن.'}</div>`;
     return;
   }
   box.innerHTML=list.map(examCardHTML).join('');
   box.querySelectorAll('.exam-card').forEach(c=>c.onclick=()=>openExamDetail(c.dataset.id));
 }
+document.querySelectorAll('[data-exam-list-kind]').forEach(button=>button.onclick=()=>{
+  examListKind=button.dataset.examListKind==='topical'?'topical':'mock';
+  renderExamsList();
+});
 function renderExamTagStats(){
   const box=document.getElementById('examTagStats');if(!box)return;
   const tagCount={};let totalWB=0;let totalTagged=0;
@@ -390,8 +405,9 @@ function renderExamTagStats(){
   const generalIds=new Set((state.commonErrors||[]).map(tag=>tag.id));
   state.exams.forEach(exam=>{
     if(!exam||!Array.isArray(exam.questions))return;
+    const allowed=exam.kind==='topical'?new Set(examSubjectNames(exam)):new Set(spec);
     exam.questions.forEach(q=>{
-      if(!spec.includes(q.subject))return;
+      if(!allowed.has(q.subject))return;
       const st=qStatus(q);if(st==='pending')return;
       const isWB=(st==='wrong'||st==='blank');if(isWB)totalWB++;
       let hasGeneral=false;
@@ -475,45 +491,119 @@ if(_pastExamsBtn)_pastExamsBtn.onclick=()=>{examShowPast=!examShowPast;renderExa
 /* ============ NEW EXAM MODAL ============ */
 function openNewExamModal(presetDate,draft){
   if(!state.settings.examsEnabled){toast('اول آزمون را فعال کن');return;}
-  const examSubjects=state.subjects.filter(s=>s.type==='specialized');
-  if(!examSubjects.length){toast('هیچ درس تخصصی تعریف نشده');return;}
+  const availableSubjects=state.subjects.filter(s=>s.type!=='other');
+  const specializedSubjects=availableSubjects.filter(s=>s.type==='specialized');
+  if(!specializedSubjects.length){toast('هیچ درس تخصصی تعریف نشده');return;}
+  const kind=draft?.kind==='topical'?'topical':'mock';
   const dateKey=presetDate||TODAY_KEY;
   const defaultDur=+(state.settings.examDuration||3);
   const defaultStartMin=draft?.startMin??8*60;
   const defaultEndMin=draft?.endMin??Math.min(1439,defaultStartMin+defaultDur*60);
-  const counts={};examSubjects.forEach(s=>counts[s.name]=s.defaultQ||0);
+  const initialSubjects=kind==='mock'
+    ?specializedSubjects.map(s=>s.name)
+    :(Array.isArray(draft?.selectedSubjects)?draft.selectedSubjects.filter(name=>availableSubjects.some(s=>s.name===name)):[]);
+  let subjectOrder=Array.isArray(draft?.subjectOrder)
+    ?draft.subjectOrder.filter(name=>initialSubjects.includes(name))
+    :initialSubjects.slice();
+  initialSubjects.forEach(name=>{if(!subjectOrder.includes(name))subjectOrder.push(name);});
+  const counts={};
+  availableSubjects.forEach(s=>counts[s.name]=kind==='mock'?(s.defaultQ||0):0);
   if(draft?.counts)Object.assign(counts,draft.counts);
+  const examTopics={};
+  if(draft?.topics)Object.entries(draft.topics).forEach(([subject,topics])=>{examTopics[subject]=Array.isArray(topics)?topics.slice():[];});
   openModal(`
     <div class="modal-head">
       <div class="card-title text-amber">📝 آزمون جدید</div>
       <button class="icon-btn" data-close>✕</button>
     </div>
-    <label class="lbl mt-0">نام آزمون</label>
-    <input class="input" id="exName" value="${esc(draft?draft.name:(state.settings.examName||'آزمون آزمایشی'))}" placeholder="مثلاً: آزمون ۲۲ آبان">
-    <label class="lbl">تاریخ</label>
-    <button class="input text-right cursor-pointer" id="exDatePicker" type="button">${esc(keyLabel(dateKey))}　📅</button>
-    <div class="grid2 mt-12">
-      <div><label class="lbl mt-0">شروع</label><div class="time-pair" id="exStartWrap"></div></div>
-      <div><label class="lbl mt-0">پایان</label><div class="time-pair" id="exEndWrap"></div></div>
+    <div class="exam-create-scroll" id="neFormScroll">
+      <div class="lbl mt-0">نوع آزمون</div>
+      <div class="exam-kind-picker">
+        <button type="button" class="${kind==='mock'?'active':''}" data-exam-kind="mock">آزمون آزمایشی</button>
+        <button type="button" class="${kind==='topical'?'active':''}" data-exam-kind="topical">آزمون مبحثی</button>
+      </div>
+      ${kind==='mock'?`<label class="lbl">آزمون آزمایشی</label><select class="input" id="neProvider"><option value="maz">ماز</option><option value="ghalamchi">قلمچی</option></select>`:''}
+      <label class="lbl mt-0">نام آزمون</label>
+      <input class="input" id="exName" value="${esc(draft?draft.name:(state.settings.examName||'آزمون آزمایشی'))}" placeholder="مثلاً: آزمون ۲۲ آبان">
+      <label class="lbl">تاریخ</label>
+      <button class="input text-right cursor-pointer" id="exDatePicker" type="button">${esc(keyLabel(dateKey))}　📅</button>
+      <div class="grid2 mt-12">
+        <div><label class="lbl mt-0">شروع</label><div class="time-pair" id="exStartWrap"></div></div>
+        <div><label class="lbl mt-0">پایان</label><div class="time-pair" id="exEndWrap"></div></div>
+      </div>
+      ${kind==='topical'?`<div class="lbl">درس‌های آزمون <small class="muted">درس‌ها را اضافه یا حذف و ترتیبشان را تنظیم کن.</small></div><div class="exam-subject-picker" id="neSubjectPicker"></div>`:''}
+      <div class="lbl">تعداد سؤال هر درس <small class="muted">ترتیب درس‌ها، ترتیب شماره‌گذاری سؤال‌ها را تعیین می‌کند.</small></div>
+      <div id="neSubjects"></div>
+      <div class="err-sep"></div>
+      <div class="err-sec-title">🎯 مباحث آزمون</div>
+      <div id="neTopics" class="scroll-40vh"></div>
     </div>
-    <div class="lbl">تعداد سوال هر درس</div>
-    <div id="neSubjects" class="scroll-40vh"></div>
-    <div class="row mt-16">
+    <div class="row mt-16 exam-create-actions">
       <button class="btn ghost" data-close>انصراف</button>
       <button class="btn primary gold" id="neSave">ساخت</button>
     </div>
   `);
+  const selectedSubjects=()=>subjectOrder.map(name=>availableSubjects.find(s=>s.name===name)).filter(Boolean);
   const startTp=mountTimePair('neStart',document.getElementById('exStartWrap'),{value:defaultStartMin});
   const endTp=mountTimePair('neEnd',document.getElementById('exEndWrap'),{value:defaultEndMin});
   const box=document.getElementById('neSubjects');
+  const topicsBox=document.getElementById('neTopics');
+  const readCounts=()=>{
+    box.querySelectorAll('.etp-count').forEach(inp=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
+  };
+  const renderSubjectPicker=()=>{
+    const picker=document.getElementById('neSubjectPicker');
+    if(!picker)return;
+    picker.innerHTML=availableSubjects.map(subject=>{
+      const on=subjectOrder.includes(subject.name);
+      return `<button type="button" class="exam-subject-chip ${on?'on':''}" data-subject-toggle="${esc(subject.name)}" style="--exam-subject-color:${esc(subject.color)}">${on?'✓ ':'＋ '}${esc(subject.name)}</button>`;
+    }).join('');
+    picker.querySelectorAll('[data-subject-toggle]').forEach(button=>button.onclick=()=>{
+      const name=button.dataset.subjectToggle;
+      if(subjectOrder.includes(name)){
+        subjectOrder=subjectOrder.filter(subject=>subject!==name);
+        counts[name]=0;
+        delete examTopics[name];
+      }else{
+        subjectOrder.push(name);
+        counts[name]=counts[name]||0;
+      }
+      renderAll();
+    });
+  };
+  const renderAll=()=>{
+    if(kind==='topical')renderSubjectPicker();
+    const subjects=selectedSubjects();
+    box.innerHTML=subjects.map((subject,index)=>`
+      <div class="exam-create-subject-row" style="--exam-subject-color:${esc(subject.color)}">
+        <span class="es-dot" style="background:${subject.color}"></span>
+        <span class="es-name">${esc(subject.name)}</span>
+        <input dir="ltr" inputmode="numeric" class="etp-count num-input" type="text" min="0" max="200" value="${counts[subject.name]||0}" data-subj="${esc(subject.name)}" aria-label="تعداد سؤال ${esc(subject.name)}">
+        <span class="es-unit-label">سؤال</span>
+        <button type="button" data-subject-move="-1" ${index===0?'disabled':''} aria-label="انتقال درس به بالا">↑</button>
+        <button type="button" data-subject-move="1" ${index===subjects.length-1?'disabled':''} aria-label="انتقال درس به پایین">↓</button>
+      </div>`).join('')||'<div class="exam-topic-empty">برای شروع حداقل یک درس اضافه کن.</div>';
+    box.querySelectorAll('[data-subject-move]').forEach(button=>button.onclick=()=>{
+      const index=+button.closest('.exam-create-subject-row').dataset.index||subjectOrder.indexOf(button.closest('.exam-create-subject-row').querySelector('.es-name').textContent);
+      const target=index+(+button.dataset.subjectMove);
+      if(target<0||target>=subjectOrder.length)return;
+      [subjectOrder[index],subjectOrder[target]]=[subjectOrder[target],subjectOrder[index]];
+      renderAll();
+    });
+    box.querySelectorAll('.exam-create-subject-row').forEach((row,index)=>row.dataset.index=String(index));
+    const selected=subjects;
+    Object.keys(examTopics).forEach(name=>{if(!selected.some(subject=>subject.name===name))delete examTopics[name];});
+    renderExamSettingsTopics(topicsBox,examTopics,selected);
+  };
   document.getElementById('exDatePicker').onclick=()=>{
-    const savedCounts={...counts};
-    box.querySelectorAll('.etp-count').forEach(inp=>{savedCounts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
+    readCounts();
     const savedDraft={
       name:document.getElementById('exName').value,
       startMin:startTp.get()??defaultStartMin,
       endMin:endTp.get()??defaultEndMin,
-      counts:savedCounts
+      counts:{...counts},kind,selectedSubjects:subjectOrder.slice(),subjectOrder:subjectOrder.slice(),
+      topics:Object.fromEntries(Object.entries(examTopics).map(([subject,topics])=>[subject,topics.slice()])),
+      provider:document.getElementById('neProvider')?.value||state.settings.examProvider||'maz'
     };
     openJalaliDatePicker({
       title:'تاریخ آزمون',
@@ -521,20 +611,38 @@ function openNewExamModal(presetDate,draft){
       onPick:key=>openNewExamModal(key,savedDraft)
     });
   };
-  const renderCounts=()=>{
-    box.innerHTML=examSubjects.map(s=>`<div class="es-subj-row" style="border-color:${s.color}30;background:${s.color}06"><span class="es-dot" style="background:${s.color}"></span><span class="es-name" style="color:${s.color}">${esc(s.name)}</span><input dir="ltr" inputmode="numeric" class="etp-count num-input" type="text" min="0" max="200" value="${counts[s.name]||0}" data-subj="${esc(s.name)}"><span class="es-unit-label">سوال</span></div>`).join('');
-    box.querySelectorAll('.etp-count').forEach(inp=>inp.oninput=()=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
-  };
-  renderCounts();
+  const provider=document.getElementById('neProvider');
+  if(provider)provider.value=draft?.provider==='ghalamchi'||state.settings.examProvider==='ghalamchi'?'ghalamchi':'maz';
+  document.querySelectorAll('[data-exam-kind]').forEach(button=>button.onclick=()=>{
+    readCounts();
+    const nextKind=button.dataset.examKind;
+    const nextSubjects=nextKind==='mock'?specializedSubjects.map(subject=>subject.name):subjectOrder.filter(name=>availableSubjects.some(subject=>subject.name===name));
+    openNewExamModal(dateKey,{
+      name:document.getElementById('exName').value,kind:nextKind,counts:{...counts},
+      selectedSubjects:nextSubjects,subjectOrder:nextSubjects,
+      topics:Object.fromEntries(Object.entries(examTopics).map(([subject,topics])=>[subject,topics.slice()])),
+      startMin:startTp.get()??defaultStartMin,endMin:endTp.get()??defaultEndMin,
+      provider:provider?.value||state.settings.examProvider||'maz'
+    });
+  });
+  renderAll();
   document.getElementById('neSave').onclick=()=>{
     const name=document.getElementById('exName').value.trim()||(state.settings.examName||'آزمون آزمایشی');
     const date=dateKey;
     const sMin=startTp.get();const eMin=endTp.get();
     if(sMin==null||eMin==null||eMin<=sMin){toast('ساعت‌ها معتبر نیستند');return;}
-    box.querySelectorAll('.etp-count').forEach(inp=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
-    const questions=[];let globalNum=1;
-    examSubjects.forEach(subj=>{const n=counts[subj.name]||0;for(let i=0;i<n;i++)questions.push({id:uid(),subject:subj.name,number:globalNum++,grade:'',topics:[],status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()});});
-    const exam={id:uid(),name,date,startMin:sMin,endMin:eMin,hasResults:false,subjects:null,includedSubjects:examSubjects.map(s=>s.name),totalTaraz:null,participants:null,rankCountry:null,rankRegion:null,topics:{},questions,ts:Date.now()};
+    readCounts();
+    if(!subjectOrder.length){toast('حداقل یک درس برای آزمون انتخاب کن');return;}
+    const questions=[];
+    subjectOrder.forEach(subject=>{
+      const topics=examTopics[subject]||[];
+      const grade=topics.length===1?topicGrade(subject,topics[0]):'';
+      for(let index=0;index<(counts[subject]||0);index++){
+        questions.push({id:uid(),subject,number:questions.length+1,grade,topics:topics.slice(),status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()});
+      }
+    });
+    if(!questions.length){toast('تعداد سؤال آزمون باید بیشتر از صفر باشد');return;}
+    const exam={id:uid(),kind,provider:kind==='mock'?(provider?.value==='ghalamchi'?'ghalamchi':'maz'):null,name,date,startMin:sMin,endMin:eMin,hasResults:false,subjects:null,includedSubjects:subjectOrder.slice(),subjectOrder:subjectOrder.slice(),questionOrder:questions.map(question=>question.id),totalTaraz:null,participants:null,rankCountry:null,rankRegion:null,topics:Object.fromEntries(Object.entries(examTopics).filter(([,topics])=>topics.length).map(([subject,topics])=>[subject,topics.slice()])),questions,ts:Date.now()};
     state.exams.push(exam);save();closeModal();renderExamSection();renderDashboard();toast('ساخته شد ✓');
     setTimeout(()=>openExamDetail(exam.id),150);
   };
@@ -545,7 +653,7 @@ function openExamDetail(id){
   const exam=state.exams.find(e=>e.id===id);if(!exam)return;
   ensureContinuousNumbering(exam);
   currentExamId=id;
-  examMainTab='results';
+  examMainTab='analysis';
   examAnswerMode=false;
   examKeyboardMode=false;
   examCursorIndex=0;
@@ -553,15 +661,15 @@ function openExamDetail(id){
   notesQuestionId='';
   notesShowingCorrectQuestions=false;
   setAnalysisFilterOpen(false);
+  document.body.classList.add('exam-detail-open');
   document.getElementById('examOverlay').style.display='block';
-  document.body.style.overflow='hidden';
   renderExamOverlay();
-  document.getElementById('examOverlay').scrollTop=0;
+  document.getElementById('examOverlayBody').scrollTop=0;
 }
 function closeExamDetail(){
   setAnalysisFilterOpen(false);
   document.getElementById('examOverlay').style.display='none';
-  document.body.style.overflow='';
+  document.body.classList.remove('exam-detail-open');
   currentExamId=null;
   renderExamSection();renderDashboard();
 }
@@ -579,16 +687,18 @@ function renderExamOverlay(){
   document.getElementById('examSettingsBtn').onclick=()=>openExamSettingsModal(exam.id);
   const body=document.getElementById('examOverlayBody');
   body.innerHTML=`
-    <div class="exam-main-tabs">
+    <div class="exam-detail-layout${examMainTab==='results'?' show-results':''}">
+      <aside class="card exam-detail-results" id="examDetailResults"></aside>
+      <section class="exam-detail-main" id="examDetailMain"></section>
+    </div>
+    <div class="exam-main-tabs exam-detail-tabs">
       <button data-mt="results" class="${examMainTab==='results'?'active':''}">📊 نتایج</button>
       <button data-mt="analysis" class="${examMainTab==='analysis'?'active':''}">📝 تحلیل</button>
     </div>
-    <div id="examMainBody"></div>
   `;
   document.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{examMainTab=b.dataset.mt;renderExamOverlay();});
-  const mainBody=document.getElementById('examMainBody');
-  if(examMainTab==='results')renderExamResultsTab(exam,mainBody);
-  else renderExamAnalysisTab(exam,mainBody);
+  renderExamResultsTab(exam,document.getElementById('examDetailResults'));
+  renderExamAnalysisTab(exam,document.getElementById('examDetailMain'));
 }
 
 function renderExamAnalysisTab(exam,box){
@@ -637,28 +747,39 @@ function renderExamAnalysisTab(exam,box){
 }
 
 /* ============ EXAM SETTINGS MODAL ============ */
-function openExamSettingsModal(id){
+function openExamSettingsModal(id,draft){
   const exam=state.exams.find(e=>e.id===id);
   if(!exam)return;
   const examTopics={};
-  state.subjects.forEach(s=>{
-    const availableTopics=new Set(subjGrades(s.name).flatMap(grade=>getTopics(s.name,grade)));
-    examTopics[s.name]=(exam.topics&&exam.topics[s.name]||[]).filter(topic=>availableTopics.has(topic));
-  });
-  const g=d2g(jdnFromKey(exam.date));
-  const dateVal=`${g.gy}-${pad2(g.gm)}-${pad2(g.gd)}`;
-  const specSubs=state.subjects.filter(s=>s.type==='specialized');
+  if(draft?.topics){
+    Object.entries(draft.topics).forEach(([subject,topics])=>{examTopics[subject]=topics.slice();});
+  }else{
+    state.subjects.forEach(s=>{
+      const availableTopics=new Set(subjGrades(s.name).flatMap(grade=>getTopics(s.name,grade)));
+      examTopics[s.name]=(exam.topics&&exam.topics[s.name]||[]).filter(topic=>availableTopics.has(topic));
+    });
+  }
+  let dateKey=draft?.dateKey||exam.date;
+  const subjectChoices=state.subjects.filter(subject=>exam.kind==='topical'?subject.type!=='other':subject.type==='specialized');
+  let subjectOrder=Array.isArray(draft?.subjectOrder)
+    ?draft.subjectOrder.filter(name=>subjectChoices.some(subject=>subject.name===name))
+    :(exam.kind==='topical'&&Array.isArray(exam.includedSubjects)
+      ?exam.includedSubjects.filter(name=>subjectChoices.some(subject=>subject.name===name))
+      :subjectChoices.map(subject=>subject.name));
+  subjectChoices.forEach(subject=>{if(exam.kind!=='topical'&&!subjectOrder.includes(subject.name))subjectOrder.push(subject.name);});
   const currentCounts={};
-  specSubs.forEach(s=>{currentCounts[s.name]=exam.questions.filter(q=>q.subject===s.name).length;});
+  subjectChoices.forEach(subject=>{currentCounts[subject.name]=exam.questions.filter(question=>question.subject===subject.name).length;});
+  if(draft?.counts)Object.assign(currentCounts,draft.counts);
   openModal(`
     <div class="modal-head">
       <div class="card-title">⚙ تنظیمات آزمون</div>
       <button class="icon-btn" data-close>✕</button>
     </div>
     <label class="lbl mt-0">نام آزمون</label>
-    <input class="input" id="esExamName" value="${esc(exam.name)}">
+    <input class="input" id="esExamName" value="${esc(draft?.name??exam.name)}">
     <label class="lbl">تاریخ</label>
-    <input class="input" type="date" id="esExamDate" value="${dateVal}">
+    <button class="input text-right cursor-pointer" id="esExamDatePicker" type="button">${esc(keyLabel(dateKey))}　📅</button>
+    ${exam.kind==='topical'?`<div class="lbl">درس‌های آزمون <small class="muted">درس‌ها را اضافه یا حذف و ترتیبشان را تنظیم کن.</small></div><div class="exam-subject-picker" id="esSubjectPicker"></div>`:''}
     <div class="err-sep"></div>
     <div class="err-sec-title">🔢 تعداد سوالات هر درس</div>
     <div id="esQCounts" class="mt-6"></div>
@@ -670,34 +791,89 @@ function openExamSettingsModal(id){
       <button class="btn primary flex-1" id="esSave">ذخیره تغییرات</button>
     </div>
   `);
-  document.getElementById('esQCounts').innerHTML=specSubs.map(s=>`
-    <div class="setting-row">
-      <div class="sr-label" style="color:${s.color}">${esc(s.name)}</div>
-      <div class="sr-control">
-        <input dir="ltr" inputmode="numeric" class="input es-count-input num-input" type="text" min="0" max="200" value="${currentCounts[s.name]}" data-subj="${esc(s.name)}">
-        <span class="fs-10h text-muted">سوال</span>
+  const renderExamSettingsFields=()=>{
+    const subjects=subjectOrder.map(name=>subjectChoices.find(subject=>subject.name===name)).filter(Boolean);
+    const picker=document.getElementById('esSubjectPicker');
+    if(picker){
+      picker.innerHTML=subjectChoices.map(subject=>{
+        const selected=subjectOrder.includes(subject.name);
+        return `<button type="button" class="exam-subject-chip ${selected?'on':''}" data-es-subject="${esc(subject.name)}" style="--exam-subject-color:${esc(subject.color)}">${selected?'✓ ':'＋ '}${esc(subject.name)}</button>`;
+      }).join('');
+      picker.querySelectorAll('[data-es-subject]').forEach(button=>button.onclick=()=>{
+        document.querySelectorAll('.es-count-input').forEach(input=>{currentCounts[input.dataset.subj]=Math.max(0,Math.min(200,+input.value||0));});
+        const subject=button.dataset.esSubject;
+        if(subjectOrder.includes(subject))subjectOrder=subjectOrder.filter(name=>name!==subject);
+        else subjectOrder.push(subject);
+        renderExamSettingsFields();
+      });
+    }
+    document.getElementById('esQCounts').innerHTML=subjects.map((subject,index)=>`
+      <div class="exam-create-subject-row" data-es-order="${index}" style="--exam-subject-color:${esc(subject.color)}">
+        <span class="es-dot" style="background:${subject.color}"></span>
+        <span class="es-name">${esc(subject.name)}</span>
+        <input dir="ltr" inputmode="numeric" class="input es-count-input num-input" type="text" min="0" max="200" value="${currentCounts[subject.name]||0}" data-subj="${esc(subject.name)}">
+        <span class="fs-10h text-muted">سؤال</span>
+        ${exam.kind==='topical'?`<button type="button" data-es-move="-1" ${index===0?'disabled':''} aria-label="انتقال درس به بالا">↑</button><button type="button" data-es-move="1" ${index===subjects.length-1?'disabled':''} aria-label="انتقال درس به پایین">↓</button>`:''}
       </div>
-    </div>
-  `).join('');
+    `).join('')||'<div class="exam-topic-empty">حداقل یک درس برای آزمون انتخاب کن.</div>';
+    document.querySelectorAll('[data-es-move]').forEach(button=>button.onclick=()=>{
+      const index=+button.closest('[data-es-order]').dataset.esOrder;
+      const target=index+(+button.dataset.esMove);
+      if(target<0||target>=subjectOrder.length)return;
+      [subjectOrder[index],subjectOrder[target]]=[subjectOrder[target],subjectOrder[index]];
+      renderExamSettingsFields();
+    });
+    renderExamSettingsTopics(box,examTopics,subjects);
+  };
   const box=document.getElementById('examSettingsTopics');
-  renderExamSettingsTopics(box,examTopics);
+  renderExamSettingsFields();
+  document.getElementById('esExamDatePicker').onclick=()=>{
+    const counts={};
+    document.querySelectorAll('.es-count-input').forEach(inp=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
+    const savedDraft={
+      name:document.getElementById('esExamName').value,
+      dateKey,
+      counts,
+      selectedSubjects:subjectOrder.slice(),
+      subjectOrder:subjectOrder.slice(),
+      topics:Object.fromEntries(Object.entries(examTopics).map(([subject,topics])=>[subject,topics.slice()]))
+    };
+    openJalaliDatePicker({
+      title:'تاریخ آزمون',
+      initialKey:dateKey,
+      onPick:key=>openExamSettingsModal(id,{...savedDraft,dateKey:key})
+    });
+  };
   document.getElementById('esSave').onclick=()=>{
+    if(!subjectOrder.length){toast('حداقل یک درس برای آزمون انتخاب کن');return;}
     const newCounts={};
     document.querySelectorAll('.es-count-input').forEach(inp=>{newCounts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
     let totalAnsweredToRemove=0;
-    Object.entries(newCounts).forEach(([subjName,target])=>{
+    subjectChoices.forEach(subject=>{
+      const subjName=subject.name,target=subjectOrder.includes(subject.name)?(newCounts[subjName]||0):0;
       const cur=currentCounts[subjName]||0;
       if(target<cur){const subjQs=exam.questions.filter(q=>q.subject===subjName);const toRemove=subjQs.slice(target);totalAnsweredToRemove+=toRemove.filter(q=>qStatus(q)!=='pending').length;}
     });
     if(totalAnsweredToRemove>0){if(!confirm(`${fa(totalAnsweredToRemove)} سوال پاسخ‌داده‌شده حذف خواهد شد. ادامه؟`))return;}
-    Object.entries(newCounts).forEach(([subjName,target])=>{
+    const oldOrder=getSortedQuestions(exam).map(question=>question.id);
+    subjectChoices.forEach(subject=>{
+      const subjName=subject.name,target=subjectOrder.includes(subject.name)?(newCounts[subjName]||0):0;
       const cur=currentCounts[subjName]||0;
       if(target>cur){const topics=exam.topics&&exam.topics[subjName]||[];const grade=topics.length===1?topicGrade(subjName,topics[0]):'';for(let i=0;i<target-cur;i++){exam.questions.push({id:uid(),subject:subjName,number:0,grade,topics:topics.slice(),status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()});}}
       else if(target<cur){const subjQs=exam.questions.filter(q=>q.subject===subjName);const toRemoveIds=new Set(subjQs.slice(target).map(q=>q.id));exam.questions=exam.questions.filter(q=>!toRemoveIds.has(q.id));}
     });
-    ensureContinuousNumbering(exam);
+    const includedSet=new Set(subjectOrder);
+    exam.questions=exam.questions.filter(question=>includedSet.has(question.subject));
+    exam.includedSubjects=subjectOrder.slice();
+    exam.subjectOrder=subjectOrder.slice();
+    const questionIds=new Set(exam.questions.map(question=>question.id));
+    const keptOldOrder=oldOrder.filter(questionId=>questionIds.has(questionId));
+    exam.questionOrder=exam.kind==='topical'
+      ?subjectOrder.flatMap(subject=>exam.questions.filter(question=>question.subject===subject).sort((a,b)=>a.number-b.number).map(question=>question.id))
+      :[...keptOldOrder,...exam.questions.map(question=>question.id).filter(questionId=>!oldOrder.includes(questionId))];
+    getSortedQuestions(exam).forEach((question,index)=>{question.number=index+1;});
     exam.name=document.getElementById('esExamName').value.trim()||'آزمون';
-    exam.date=dateStrToKey(document.getElementById('esExamDate').value);
+    exam.date=dateKey;
     const tp={};
     Object.entries(examTopics).forEach(([k,v])=>{if(Array.isArray(v)&&v.length)tp[k]=v.slice();});
     exam.topics=tp;
@@ -718,10 +894,9 @@ function openExamSettingsModal(id){
     renderExamSection();renderDashboard();toast('آزمون حذف شد');
   };
 }
-function renderExamSettingsTopics(box,examTopics){
-  const specSubs=state.subjects.filter(s=>s.type==='specialized');
-  if(!specSubs.length){box.innerHTML='<div class="muted exam-topic-empty">هیچ درس تخصصی تعریف نشده.</div>';return;}
-  box.innerHTML=specSubs.map(s=>{
+function renderExamSettingsTopics(box,examTopics,subjects=state.subjects.filter(s=>s.type==='specialized')){
+  if(!subjects.length){box.innerHTML='<div class="muted exam-topic-empty">ابتدا یک درس به آزمون اضافه کن.</div>';return;}
+  box.innerHTML=subjects.map(s=>{
     const grades=subjGrades(s.name);
     const selected=examTopics[s.name]||[];
     let topicsHtml='';
@@ -734,7 +909,7 @@ function renderExamSettingsTopics(box,examTopics){
     return `<div class="es-subj"><div class="es-subj-head"><span class="es-dot" style="background:${s.color}"></span><span class="es-name" style="color:${s.color}">${esc(s.name)}</span><span class="es-count">${fa(selected.length)} مبحث</span></div>${topicsHtml}</div>`;
   }).join('');
   box.querySelectorAll('.es-topic').forEach(b=>{
-    b.onclick=()=>{const subj=b.dataset.subj;const t=b.dataset.topic;if(!examTopics[subj])examTopics[subj]=[];if(examTopics[subj].includes(t))examTopics[subj]=examTopics[subj].filter(x=>x!==t);else examTopics[subj].push(t);renderExamSettingsTopics(box,examTopics);};
+    b.onclick=()=>{const subj=b.dataset.subj;const t=b.dataset.topic;if(!examTopics[subj])examTopics[subj]=[];if(examTopics[subj].includes(t))examTopics[subj]=examTopics[subj].filter(x=>x!==t);else examTopics[subj].push(t);renderExamSettingsTopics(box,examTopics,subjects);};
   });
 }
 
@@ -758,20 +933,31 @@ function applyExamTopicsToQuestions(exam){
 /* ============ EXAM RESULTS TAB ============ */
 function renderExamResultsTab(exam,box){
   if(!exam.hasResults){
-    box.innerHTML=`<div class="empty-state lg"><b>📊 هنوز نتیجه‌ای ثبت نشده</b>پس از برگزاری آزمون، تراز و درصدها را وارد کن.<div class="mt-16"><button class="btn exam" id="enterResultsBtn">🎯 ثبت نتیجه آزمون</button></div></div>`;
+    box.innerHTML=`<div class="card-title">📊 نتایج آزمون</div><div class="empty-state lg"><b>هنوز نتیجه‌ای ثبت نشده</b>${exam.kind==='topical'?'درصد هر درس از تعداد پاسخ‌های درست، غلط و نزده محاسبه می‌شود.':'پس از برگزاری آزمون، تراز و درصدها را وارد کن.'}<div class="mt-16"><button class="btn exam" id="enterResultsBtn">🎯 ثبت نتیجه آزمون</button></div></div>`;
     document.getElementById('enterResultsBtn').onclick=()=>openExamResultsModal(exam.id);
     return;
   }
   const totals=examTotals(exam);const names=examSubjectNames(exam);
+  const isTopical=exam.kind==='topical';
+  const totalPercent=examPctFromCounts(totals.c,totals.w,totals.b,true);
   const mismatchHTML=exam.resultsSource==='answers'?'':examResultMismatchHTML(exam);
   const rows=names.map(name=>{
     const d=exam.subjects?exam.subjects[name]:null;
-    if(!d)return`<tr><td>${esc(name)}</td><td colspan="6" class="text-muted">—</td></tr>`;
+    if(!d)return`<tr><td>${esc(name)}</td><td colspan="${isTopical?4:6}" class="text-muted">—</td></tr>`;
     const c=+d.correct||0,w=+d.wrong||0,b=+d.blank||0;
     const pctRaw=examPctFromCounts(c,w,b,false);const pctNeg=examPctFromCounts(c,w,b,true);
-    return`<tr><td>${esc(name)}</td><td class="text-ok">${fa(c)}</td><td class="text-rose">${fa(w)}</td><td class="text-soft">${fa(b)}</td><td class="text-cyan">${pctRaw==null?'—':fa(Math.round(pctRaw))+'٪'}</td><td class="text-amber">${pctNeg==null?'—':fa(Math.round(pctNeg))+'٪'}</td><td>${d.taraz!=null?fa(Math.round(d.taraz)):'—'}</td></tr>`;
+    return isTopical
+      ?`<tr><td>${esc(name)}</td><td class="text-ok">${fa(c)}</td><td class="text-rose">${fa(w)}</td><td class="text-soft">${fa(b)}</td><td class="text-cyan">${pctNeg==null?'—':fa(Math.round(pctNeg))+'٪'}</td></tr>`
+      :`<tr><td>${esc(name)}</td><td class="text-ok">${fa(c)}</td><td class="text-rose">${fa(w)}</td><td class="text-soft">${fa(b)}</td><td class="text-cyan">${pctRaw==null?'—':fa(Math.round(pctRaw))+'٪'}</td><td class="text-amber">${pctNeg==null?'—':fa(Math.round(pctNeg))+'٪'}</td><td>${d.taraz!=null?fa(Math.round(d.taraz)):'—'}</td></tr>`;
   }).join('');
-  box.innerHTML=`${mismatchHTML}<div class="exam-progress cols-2"><div><span>تراز کل</span><b class="text-amber">${exam.totalTaraz!=null?fa(Math.round(exam.totalTaraz)):'—'}</b></div><div><span>رتبه کشوری</span><b class="text-cyan">${exam.rankCountry!=null?fa(exam.rankCountry):(exam.rank!=null?fa(exam.rank):'—')}</b></div><div><span>رتبه منطقه</span><b class="text-ok">${exam.rankRegion!=null?fa(exam.rankRegion):'—'}</b></div><div><span>شرکت‌کننده</span><b class="text-soft">${exam.participants!=null?fa(exam.participants):'—'}</b></div></div><div class="exam-progress cols-3"><div><span>درست</span><b class="text-ok">${fa(totals.c)}</b></div><div><span>غلط</span><b class="text-rose">${fa(totals.w)}</b></div><div><span>نزده</span><b class="text-soft">${fa(totals.b)}</b></div></div><div class="wr-scroll"><table class="results-table"><thead><tr><th>درس</th><th>درست</th><th>غلط</th><th>نزده</th><th>بدون منفی</th><th>با منفی</th><th>تراز</th></tr></thead><tbody>${rows}</tbody></table></div><div class="mt-14"><button class="btn exam" id="editResultsBtn">✎ ویرایش نتایج</button></div>`;
+  const mockSummary=`<div class="exam-progress cols-2"><div><span>تراز کل</span><b class="text-amber">${exam.totalTaraz!=null?fa(Math.round(exam.totalTaraz)):'—'}</b></div><div><span>رتبه کشوری</span><b class="text-cyan">${exam.rankCountry!=null?fa(exam.rankCountry):(exam.rank!=null?fa(exam.rank):'—')}</b></div><div><span>رتبه منطقه</span><b class="text-ok">${exam.rankRegion!=null?fa(exam.rankRegion):'—'}</b></div><div><span>شرکت‌کننده</span><b class="text-soft">${exam.participants!=null?fa(exam.participants):'—'}</b></div></div>`;
+  const summary=isTopical
+    ?`<div class="exam-progress cols-2"><div><span>درصد کل</span><b class="text-cyan">${totalPercent==null?'—':fa(Math.round(totalPercent))+'٪'}</b></div><div><span>تعداد سؤال</span><b class="text-soft">${fa(totals.t)}</b></div></div>`
+    :mockSummary;
+  const headers=isTopical
+    ?'<th>درس</th><th>درست</th><th>غلط</th><th>نزده</th><th>درصد</th>'
+    :'<th>درس</th><th>درست</th><th>غلط</th><th>نزده</th><th>بدون منفی</th><th>با منفی</th><th>تراز</th>';
+  box.innerHTML=`<div class="card-title">📊 نتایج آزمون</div>${mismatchHTML}${summary}<div class="exam-progress cols-3"><div><span>درست</span><b class="text-ok">${fa(totals.c)}</b></div><div><span>غلط</span><b class="text-rose">${fa(totals.w)}</b></div><div><span>نزده</span><b class="text-soft">${fa(totals.b)}</b></div></div><div class="wr-scroll"><table class="results-table"><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></div><div class="mt-14"><button class="btn exam" id="editResultsBtn">✎ ویرایش نتایج</button></div>`;
   document.getElementById('editResultsBtn').onclick=()=>openExamResultsModal(exam.id);
 }
 
@@ -1684,18 +1870,29 @@ document.addEventListener('keydown',(e)=>{
 /* ============ RESULTS MODAL ============ */
 function openExamResultsModal(id){
   const exam=state.exams.find(e=>e.id===id);if(!exam)return;
-  const examSubjects=state.subjects.filter(s=>s.type==='specialized');
+  const isTopical=exam.kind==='topical';
+  const included=new Set(examSubjectNames(exam));
+  const examSubjects=state.subjects.filter(s=>included.has(s.name));
   const subjData=exam.subjects||{};const values={};
   examSubjects.forEach(s=>{const d=subjData[s.name]||{};values[s.name]={correct:d.correct!=null?String(d.correct):'',wrong:d.wrong!=null?String(d.wrong):'',blank:d.blank!=null?String(d.blank):'',taraz:d.taraz!=null?String(d.taraz):''};});
-  openModal(`<div class="modal-head"><div class="card-title text-amber">📊 ثبت نتیجه آزمون</div><button class="icon-btn" data-close>✕</button></div><div class="wr-scroll"><table class="results-table"><thead><tr><th>درس</th><th>درست</th><th>غلط</th><th>نزده</th><th>درصد</th><th>تراز</th></tr></thead><tbody id="exResBody"></tbody><tfoot><tr class="total-row"><td class="text-amber">کل</td><td id="exTotC" class="text-ok">۰</td><td id="exTotW" class="text-rose">۰</td><td id="exTotB" class="text-soft">۰</td><td colspan="2">—</td></tr></tfoot></table></div><div id="exResultMismatchStatus"></div><div class="grid2 mt-12"><div><label class="lbl">تراز کل</label><input dir="ltr" inputmode="numeric" class="input num-input" type="text" id="exTotalTaraz" value="${exam.totalTaraz!=null?exam.totalTaraz:''}" placeholder="مثلاً 6000"></div><div><label class="lbl">شرکت‌کننده</label><input dir="ltr" inputmode="numeric" class="input num-input" type="text" id="exParts" value="${exam.participants!=null?exam.participants:''}" placeholder="مثلاً 50000"></div></div><div class="grid2 mt-12"><div><label class="lbl">رتبه کشوری</label><input dir="ltr" inputmode="numeric" class="input num-input" type="text" id="exRankC" value="${exam.rankCountry!=null?exam.rankCountry:(exam.rank!=null?exam.rank:'')}"></div><div><label class="lbl">رتبه منطقه</label><input dir="ltr" inputmode="numeric" class="input num-input" type="text" id="exRankR" value="${exam.rankRegion!=null?exam.rankRegion:''}"></div></div><button class="btn primary gold mt-18" id="exResSave">ذخیره</button>`);
+  const resultHeaders=isTopical
+    ?'<th>درس</th><th>درست</th><th>غلط</th><th>نزده</th><th>درصد</th>'
+    :'<th>درس</th><th>درست</th><th>غلط</th><th>نزده</th><th>درصد</th><th>تراز</th>';
+  const totalFooter=isTopical
+    ?'<td id="exTotPct" class="text-cyan fw-800">—</td>'
+    :'<td colspan="2">—</td>';
+  const scoreFields=isTopical?'':`<div class="grid2 mt-12"><div><label class="lbl">تراز کل</label><input dir="ltr" inputmode="numeric" class="input num-input" type="text" id="exTotalTaraz" value="${exam.totalTaraz!=null?exam.totalTaraz:''}" placeholder="مثلاً 6000"></div><div><label class="lbl">شرکت‌کننده</label><input dir="ltr" inputmode="numeric" class="input num-input" type="text" id="exParts" value="${exam.participants!=null?exam.participants:''}" placeholder="مثلاً 50000"></div></div><div class="grid2 mt-12"><div><label class="lbl">رتبه کشوری</label><input dir="ltr" inputmode="numeric" class="input num-input" type="text" id="exRankC" value="${exam.rankCountry!=null?exam.rankCountry:(exam.rank!=null?exam.rank:'')}"></div><div><label class="lbl">رتبه منطقه</label><input dir="ltr" inputmode="numeric" class="input num-input" type="text" id="exRankR" value="${exam.rankRegion!=null?exam.rankRegion:''}"></div></div>`;
+  openModal(`<div class="modal-head"><div class="card-title text-amber">📊 ثبت نتیجه آزمون</div><button class="icon-btn" data-close>✕</button></div><div class="wr-scroll"><table class="results-table"><thead><tr>${resultHeaders}</tr></thead><tbody id="exResBody"></tbody><tfoot><tr class="total-row"><td class="text-amber">کل</td><td id="exTotC" class="text-ok">۰</td><td id="exTotW" class="text-rose">۰</td><td id="exTotB" class="text-soft">۰</td>${totalFooter}</tr></tfoot></table></div><div id="exResultMismatchStatus"></div>${scoreFields}<button class="btn primary gold mt-18" id="exResSave">ذخیره</button>`);
   const renderBody=()=>{
     document.getElementById('exResBody').innerHTML=examSubjects.map(s=>{
       const v=values[s.name];const c=+v.correct||0,w=+v.wrong||0,b=+v.blank||0;const pct=examPctFromCounts(c,w,b,true);
-      return`<tr><td>${esc(s.name)}</td><td><input dir="ltr" inputmode="numeric" type="text" min="0" class="ex-subj num-input" data-subj="${esc(s.name)}" data-field="correct" value="${v.correct}" placeholder="—"></td><td><input dir="ltr" inputmode="numeric" type="text" min="0" class="ex-subj num-input" data-subj="${esc(s.name)}" data-field="wrong" value="${v.wrong}" placeholder="—"></td><td><input dir="ltr" inputmode="numeric" type="text" min="0" class="ex-subj num-input" data-subj="${esc(s.name)}" data-field="blank" value="${v.blank}" placeholder="—"></td><td class="text-cyan fw-800">${pct==null?'—':fa(Math.round(pct))+'٪'}</td><td><input dir="ltr" inputmode="numeric" type="text" min="0" class="ex-subj num-input" data-subj="${esc(s.name)}" data-field="taraz" value="${v.taraz}" placeholder="—"></td></tr>`;
+      const countInputs=['correct','wrong','blank'].map(field=>`<td><input dir="ltr" inputmode="numeric" type="text" min="0" class="ex-subj num-input" data-subj="${esc(s.name)}" data-field="${field}" value="${v[field]}" placeholder="—"></td>`).join('');
+      const tarazInput=isTopical?'':`<td><input dir="ltr" inputmode="numeric" type="text" min="0" class="ex-subj num-input" data-subj="${esc(s.name)}" data-field="taraz" value="${v.taraz}" placeholder="—"></td>`;
+      return`<tr><td>${esc(s.name)}</td>${countInputs}<td class="text-cyan fw-800">${pct==null?'—':fa(Math.round(pct))+'٪'}</td>${tarazInput}</tr>`;
     }).join('');
     attach();
   };
-  const attach=()=>{document.querySelectorAll('#exResBody .ex-subj').forEach(inp=>{inp.oninput=()=>{const row=inp.closest('tr');const sj=inp.dataset.subj;const fields=row.querySelectorAll('.ex-subj');values[sj]={correct:fields[0].value,wrong:fields[1].value,blank:fields[2].value,taraz:fields[3].value};const c=+fields[0].value||0,w=+fields[1].value||0,b=+fields[2].value||0;const pct=examPctFromCounts(c,w,b,true);row.children[4].textContent=pct==null?'—':fa(Math.round(pct))+'٪';updateTotals();};});};
+  const attach=()=>{document.querySelectorAll('#exResBody .ex-subj').forEach(inp=>{inp.oninput=()=>{const row=inp.closest('tr');const sj=inp.dataset.subj;values[sj][inp.dataset.field]=inp.value;const c=+values[sj].correct||0,w=+values[sj].wrong||0,b=+values[sj].blank||0;const pct=examPctFromCounts(c,w,b,true);row.querySelector('.text-cyan').textContent=pct==null?'—':fa(Math.round(pct))+'٪';updateTotals();};});};
   const updateMismatchWarning=()=>{
     const results={};
     examSubjects.forEach(subject=>{
@@ -1704,16 +1901,19 @@ function openExamResultsModal(id){
     });
     document.getElementById('exResultMismatchStatus').innerHTML=examResultMismatchHTML(exam,results);
   };
-  const updateTotals=()=>{let c=0,w=0,b=0;document.querySelectorAll('#exResBody .ex-subj').forEach(inp=>{const f=inp.dataset.field;const v=+inp.value||0;if(f==='correct')c+=v;else if(f==='wrong')w+=v;else if(f==='blank')b+=v;});document.getElementById('exTotC').textContent=fa(c);document.getElementById('exTotW').textContent=fa(w);document.getElementById('exTotB').textContent=fa(b);updateMismatchWarning();};
+  const updateTotals=()=>{let c=0,w=0,b=0;document.querySelectorAll('#exResBody .ex-subj').forEach(inp=>{const f=inp.dataset.field;const v=+inp.value||0;if(f==='correct')c+=v;else if(f==='wrong')w+=v;else if(f==='blank')b+=v;});document.getElementById('exTotC').textContent=fa(c);document.getElementById('exTotW').textContent=fa(w);document.getElementById('exTotB').textContent=fa(b);const totalPct=examPctFromCounts(c,w,b,true);const totalPctEl=document.getElementById('exTotPct');if(totalPctEl)totalPctEl.textContent=totalPct==null?'—':fa(Math.round(totalPct))+'٪';updateMismatchWarning();};
   renderBody();updateTotals();
   document.getElementById('exResSave').onclick=()=>{
     const subjects={};
-    examSubjects.forEach(s=>{const v=values[s.name];if((v.correct||'').toString().trim()||(v.wrong||'').toString().trim()||(v.blank||'').toString().trim()||(v.taraz||'').toString().trim())subjects[s.name]={correct:+v.correct||0,wrong:+v.wrong||0,blank:+v.blank||0,taraz:v.taraz!==''?+v.taraz:null};});
-    exam.subjects=subjects;exam.hasResults=Object.keys(subjects).length>0;exam.includedSubjects=examSubjects.map(s=>s.name);exam.resultsSource='manual';
-    const t=document.getElementById('exTotalTaraz').value.trim();exam.totalTaraz=t!==''?+t:null;
-    const p=document.getElementById('exParts').value.trim();exam.participants=p!==''?+p:null;
-    const rc=document.getElementById('exRankC').value.trim();exam.rankCountry=rc!==''?+rc:null;
-    const rr2=document.getElementById('exRankR').value.trim();exam.rankRegion=rr2!==''?+rr2:null;
+    examSubjects.forEach(s=>{const v=values[s.name];if((v.correct||'').toString().trim()||(v.wrong||'').toString().trim()||(v.blank||'').toString().trim()||(!isTopical&&(v.taraz||'').toString().trim()))subjects[s.name]={correct:+v.correct||0,wrong:+v.wrong||0,blank:+v.blank||0,...(!isTopical?{taraz:v.taraz!==''?+v.taraz:null}:{})};});
+    exam.subjects=subjects;exam.hasResults=Object.keys(subjects).length>0;if(exam.kind!=='topical')exam.includedSubjects=examSubjects.map(s=>s.name);exam.resultsSource='manual';
+    if(isTopical){exam.totalTaraz=null;exam.participants=null;exam.rankCountry=null;exam.rankRegion=null;exam.rank=null;}
+    else{
+      const t=document.getElementById('exTotalTaraz').value.trim();exam.totalTaraz=t!==''?+t:null;
+      const p=document.getElementById('exParts').value.trim();exam.participants=p!==''?+p:null;
+      const rc=document.getElementById('exRankC').value.trim();exam.rankCountry=rc!==''?+rc:null;
+      const rr2=document.getElementById('exRankR').value.trim();exam.rankRegion=rr2!==''?+rr2:null;
+    }
     save();closeModal();renderExamOverlay();renderExamSection();renderDashboard();toast('ذخیره شد ✓');
   };
 }
@@ -1723,7 +1923,8 @@ function openExamResultsModal(id){
    behave exactly like the inline note editor. */
 function openAddQuestionsModal(id){
   const exam=state.exams.find(e=>e.id===id);if(!exam)return;
-  const examSubjects=state.subjects.filter(s=>s.type==='specialized');
+  const included=new Set(examSubjectNames(exam));
+  const examSubjects=state.subjects.filter(s=>included.has(s.name));
   if(!examSubjects.length){toast('هیچ درس تخصصی تعریف نشده');return;}
   const draft={questionKind:'',options:[],caseItems:[],correctOptions:[],questionText:'',answerText:''};
 
@@ -1804,8 +2005,9 @@ function renderGlobalAnalysis(){
   const examsWithContent=new Map();
   state.exams.forEach(exam=>{
     if(!Array.isArray(exam.questions))return;
+    const allowed=exam.kind==='topical'?new Set(examSubjectNames(exam)):new Set(spec);
     exam.questions.forEach(q=>{
-      if(!spec.includes(q.subject))return;
+      if(!allowed.has(q.subject))return;
       /* Placeholder questions stay hidden; tagged or fully written ones show. */
       if(!qHasAnalysisContent(q))return;
       examsWithContent.set(exam.id,{id:exam.id,name:exam.name});

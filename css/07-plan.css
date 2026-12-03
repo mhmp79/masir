@@ -9,6 +9,12 @@
 }
 
 /* ============ SEG ============ */
+.plan-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 #planViewSeg {
   display: flex;
   gap: 4px;
@@ -17,6 +23,8 @@
   padding: 5px;
   border-radius: 14px;
   margin: 0;
+  flex: 1;
+  min-width: 0;
 }
 #planViewSeg .seg-btn {
   flex: 1 1 0;
@@ -1408,19 +1416,24 @@ body.creating-block .vp-day-body {
     overflow: hidden;
   }
 
-  #view-plan > #planViewSeg {
+  #view-plan > .plan-nav-row {
     display: inline-flex;
-    width: auto;
-    max-width: none;
+    width: 100%;
     flex: 0 0 auto;
-    align-self: center;
+    align-self: stretch;
+    justify-content: center;
     padding: 5px;
     gap: 4px;
-    border-radius: 12px;
-    background: rgba(255,255,255,.05);
-    margin: 0 auto;
+    background: transparent;
+    margin: 0;
   }
-  #view-plan > #planViewSeg .seg-btn {
+  #view-plan > .plan-nav-row #planViewSeg {
+    flex: 0 0 auto;
+    width: auto;
+    background: rgba(255,255,255,.05);
+    border-radius: 12px;
+  }
+  #view-plan > .plan-nav-row #planViewSeg .seg-btn {
     flex: 0 0 auto;
     padding: 8px 22px;
     font-size: 12.5px;
@@ -1429,6 +1442,7 @@ body.creating-block .vp-day-body {
     white-space: nowrap;
     min-width: 0;
   }
+  #view-plan > .plan-nav-row .plan-menu-btn { margin-inline-start: 0; }
 
   .plan-pool-section {
     flex: 0 0 auto;

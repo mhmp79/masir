@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -31,6 +32,7 @@ public final class WidgetData {
             SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             return new JSONObject(p.getString(KEY_SNAPSHOT, "{}"));
         } catch (Exception e) {
+            Log.w("MasirWidgets", "Could not read the saved widget snapshot", e);
             return new JSONObject();
         }
     }
@@ -39,7 +41,9 @@ public final class WidgetData {
         try {
             SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             p.edit().putString(KEY_SNAPSHOT, json).apply();
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            Log.w("MasirWidgets", "Could not save the widget snapshot", e);
+        }
     }
 
     public static JSONObject object(JSONObject o, String key) {
@@ -65,6 +69,10 @@ public final class WidgetData {
         try { return o.getInt(key); } catch (Exception e) { return fallback; }
     }
 
+    public static boolean bool(JSONObject o, String key, boolean fallback) {
+        try { return o.getBoolean(key); } catch (Exception e) { return fallback; }
+    }
+
     public static double dbl(JSONObject o, String key, double fallback) {
         try { return o.getDouble(key); } catch (Exception e) { return fallback; }
     }
@@ -83,9 +91,12 @@ public final class WidgetData {
                 Intent intent = new Intent(c, provider);
                 intent.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
                 int[] ids = AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, provider));
+                if (ids.length == 0) continue;
                 intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
                 c.sendBroadcast(intent);
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                Log.w("MasirWidgets", "Could not refresh " + provider.getSimpleName(), e);
+            }
         }
     }
 }

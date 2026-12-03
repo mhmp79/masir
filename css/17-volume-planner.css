@@ -174,7 +174,7 @@
   #view-activity,
   #view-exam,
   #view-overview{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
-  #view-plan > #planViewSeg,
+  #view-plan > .plan-nav-row,
   #view-activity #activityModeSeg,
   #view-exam #examModeSeg,
   #view-overview .overview-tabs{
@@ -187,7 +187,11 @@
     border:1px solid rgba(255,255,255,.10);border-radius:18px;
     box-shadow:0 12px 32px -20px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.08);
   }
-  #view-plan > #planViewSeg .seg-btn,
+  #view-plan > .plan-nav-row #planViewSeg{
+    flex:3 1 0;min-width:0;display:flex;align-items:stretch;gap:4px;
+    margin:0;padding:0;background:transparent;border:0;box-shadow:none;
+  }
+  #view-plan > .plan-nav-row #planViewSeg .seg-btn,
   #view-activity #activityModeSeg .seg-btn,
   #view-exam #examModeSeg .seg-btn,
   #view-overview .overview-tabs .seg-btn{
@@ -196,13 +200,23 @@
     font-family:inherit;font-size:10.5px;font-weight:700;line-height:1.2;
     white-space:nowrap;cursor:pointer;transition:color .22s,background .22s,border-color .22s;
   }
-  #view-plan > #planViewSeg .seg-btn.active,
+  #view-plan > .plan-nav-row #planViewSeg .seg-btn.active,
   #view-activity #activityModeSeg .seg-btn.active,
   #view-exam #examModeSeg .seg-btn.active,
   #view-overview .overview-tabs .seg-btn.active{
     background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.12);
     color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.10);
   }
+  #view-plan > .plan-nav-row .seg-btn.plan-menu-btn{
+    flex:1 1 0;min-width:0;gap:4px;margin-inline-start:0;padding:10px 2px;
+    border:1px solid transparent;border-radius:12px;background:transparent;color:#9099b2;
+    font-size:10.5px;font-weight:700;line-height:1.2;white-space:nowrap;
+  }
+  #view-plan > .plan-nav-row .seg-btn.plan-menu-btn[aria-expanded="true"]{
+    background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.12);color:#fff;
+  }
+  #view-plan > .plan-nav-row .plan-menu-btn .env{width:16px;height:14px}
+  #view-plan > .plan-nav-row .plan-menu-btn .pm-txt{display:inline}
   #view-overview .overview-selector-wrap{height:0;margin:0}
   #planPoolView{order:2}
   #view-plan .vp{padding-bottom:0}
@@ -362,14 +376,28 @@
 .er-today .er-label{
   bottom:auto;top:19px;display:block;font-size:9px;font-weight:800;color:var(--muted);
 }
-#view-dashboard .dash-roadmap-card{margin-bottom:14px}
-#view-dashboard .dash-roadmap-card .er-track{height:110px;margin-top:8px}
+#view-dashboard > .dash-roadmap-card{
+  margin-bottom:14px;
+  /* بدون این دو مورد، کارت داخل گرید داشبورد به ۳۰ پیکسل جمع می‌شود و مسیر خوانا نیست. */
+  min-height:auto;
+  overflow:visible;
+  padding:12px 16px 6px;
+}
+#view-dashboard .dash-roadmap-card .er-track{height:92px;margin:8px 12px 0}
 #view-dashboard .dash-roadmap-card .er-track::before{top:58px}
 #view-dashboard .dash-roadmap-card .er-dot{top:51px}
 #view-dashboard .dash-roadmap-card .er-today .er-label{top:15px}
 @media (min-width:1024px){
   /* فاصلهٔ گrid دسکتاپ کافی است؛ مارجین اضافی کارت مسیر را حذف میکند. */
-  #view-dashboard .dash-roadmap-card{margin-bottom:0}
+  #view-dashboard > .dash-roadmap-card{margin-bottom:0;padding:12px 16px 6px}
+  #view-dashboard .dash-roadmap-card .er-track{height:84px}
+}
+@media (min-width:1024px) and (max-height:900px){
+  #view-dashboard .dash-roadmap-card .er-track{height:78px}
+}
+@media (max-width:767px){
+  #view-dashboard > .dash-roadmap-card{padding:12px 12px 6px}
+  #view-dashboard .dash-roadmap-card .er-track{height:80px}
 }
 #view-exam .exam-list-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #view-exam #pastExamsBtn.active{

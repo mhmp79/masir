@@ -1349,6 +1349,24 @@ function accountActionButton(id, label, className) {
   return `<button type="button" class="btn ${className || 'ghost'} account-btn" id="${id}">${label}</button>`;
 }
 
+function accountWidgetsButton() {
+  return window.masirWidgets && typeof window.masirWidgets.isTwa === 'function' && window.masirWidgets.isTwa()
+    ? accountActionButton('accountWidgetsBtn', 'به‌روزرسانی ویجت‌ها', 'ghost')
+    : '';
+}
+
+function bindAccountWidgetsButton() {
+  const btn = document.getElementById('accountWidgetsBtn');
+  if (!btn) return;
+  btn.onclick = () => {
+    if (!window.masirWidgets || !window.masirWidgets.enable()) {
+      toast('به‌روزرسانی ویجت‌ها در این دستگاه در دسترس نیست');
+      return;
+    }
+    toast('درخواست به‌روزرسانی ویجت‌ها ارسال شد');
+  };
+}
+
 function renderAccountUI(loggedIn, phone, busy) {
   const box = document.getElementById('accountUI');
   if (!box) return;
@@ -1369,8 +1387,9 @@ function renderAccountUI(loggedIn, phone, busy) {
   };
 
   if (!loggedIn) {
-    box.innerHTML = `<div class="account-actions">${accountActionButton('accountLoginBtn', 'ورود', 'primary')}</div>`;
+    box.innerHTML = `<div class="account-actions">${accountActionButton('accountLoginBtn', 'ورود', 'primary')}${accountWidgetsButton()}</div>`;
     bind('accountLoginBtn', openAuth('login'));
+    bindAccountWidgetsButton();
     return;
   }
 
@@ -1385,9 +1404,7 @@ function renderAccountUI(loggedIn, phone, busy) {
   const studentButtons = role === 'student'
     ? accountActionButton('accountPairAdvisorBtn', 'اتصال مشاور', 'ghost')
     : '';
-  const widgetButtons = (window.masirWidgets && typeof window.masirWidgets.isTwa === 'function' && window.masirWidgets.isTwa())
-    ? accountActionButton('accountWidgetsBtn', 'ویجتهای اندروید', 'ghost')
-    : '';
+  const widgetButtons = accountWidgetsButton();
   box.innerHTML = `
     <div class="account-actions">
       ${accountActionButton('accountLogoutBtn', busy ? 'در حال سینک…' : 'خروج', 'ghost')}
@@ -1406,13 +1423,7 @@ function renderAccountUI(loggedIn, phone, busy) {
   bind('accountAdminBtn', openAuth('admin'));
   bind('accountAdvisorCodeBtn', openAuth('advisor-code'));
   bind('accountPairAdvisorBtn', openAuth('pair-advisor'));
-  bind('accountWidgetsBtn', () => {
-    if (!window.masirWidgets || !window.masirWidgets.enable()) {
-      toast('این قابلیت فقط در برنامه اندروید موجود است');
-      return;
-    }
-    toast('ویجتهای مسیر بهروز شدند ✓');
-  });
+  bindAccountWidgetsButton();
 }
 
 function renderSyncUI() {

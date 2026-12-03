@@ -12,7 +12,7 @@
 | `js/13-sql-api.js` | تنها انتقالدهندهٔ محلی API سرور SQL (بدون CDN) |
 | `js/12-sql-sync.js` | همگامسازی خودکار و نشست ورود |
 | `js/14-auth-ui.js` | رابط ورود، ثبت نام، بازیابی و ابزار حساب |
-| `js/15-widget-bridge.js` | ارسال عکس لحظهای داشبورد به ویجتهای بومی اندروید |
+| `js/15-widget-bridge.js` | ارسال snapshot داشبورد به ویجتهای بومی اندروید |
 | `pwa/twa-manifest.json` | تنظیمات ساخت اپ اندروید با Bubblewrap |
 | `pwa/widgets/` | منبع ویجتهای بومی (Java، XML و receiverها) |
 | `pwa/install_widgets.py` | کپی منبع ویجتها به پروژهٔ تولیدشده توسط Bubblewrap |
@@ -184,7 +184,7 @@ systemProp.https.proxyPort=10808
 - `app-release-signed.apk` برای تست روی گوشی
 - `app-release-bundle.aab` برای Play Store
 
-آخرین بیلد موفق: نسخهٔ `0.9.5` (versionCode 2)، بستهٔ `app.masirkonkur.twa`، امضاشده با کلید `android` و اثر انگشت
+نسخهٔ مبنا پیش از تغییرات ویجت: `0.9.5` (versionCode 2)، بستهٔ `app.masirkonkur.twa`، امضاشده با کلید `android` و اثر انگشت
 `EE:E3:95:43:...:00:26:E7`.
 
 ### گام ۴ب: ویجتهای صفحهٔ اصلی اندروید
@@ -202,9 +202,9 @@ systemProp.https.proxyPort=10808
 | تگهای اشتباه | پراکندهترین تگهای اشتباه آزمونها |
 | مسیر تا کنکور | شمارش معکوس، نزدیکترین آزمون و آزمونهای پیشرو |
 
-دادهها از `collectDashboardSnapshot()` در `js/02-dashboard.js` میآیند و توسط `js/15-widget-bridge.js` در یک عکس لحظهای فشرده نگه داشته میشوند. داخل TWA، دکمهٔ «ویجتهای اندروید» در تنظیمات ← حساب و همگامسازی، این عکس را با یک Chrome intent به `WidgetSyncActivity` میفرستد؛ activity آن را در `SharedPreferences` ذخیره و همهٔ providerها را بهروزرسانی میکند. دادهها از IndexedDB میآیند و هیچ کپی ابری یا درخواست خارجی برای ویجتها وجود ندارد.
+دادهها از `collectDashboardSnapshot()` در `js/02-dashboard.js` میآیند و توسط `js/15-widget-bridge.js` به ویجتهای بومی فرستاده میشوند. داخل TWA، دکمهٔ «به‌روزرسانی ویجت‌ها» در تنظیمات ← حساب و همگامسازی، snapshot تازه را با یک Chrome intent به `WidgetSyncActivity` میفرستد؛ activity آن را در `SharedPreferences` ذخیره و همهٔ providerها را بهروزرسانی میکند. این دکمه برای دادههای محلی به ورود به حساب ابری نیاز ندارد. بعد از نصب یا تغییر اطلاعات، از همین دکمه ویجتها را تازه کنید؛ دادهها از IndexedDB میآیند و هیچ درخواست خارجی برای ویجتها وجود ندارد.
 
-فایلهای پشتیبانی بومی در `pwa/widgets/` نگهداری میشوند و `python install_widgets.py` آنها را دوباره به `pwa/app/` کپی میکند و receiverهای مربوطه را بدون تکرار در manifest ثبت مینماید. بعد از هر تغییر در منبع وب، `python build.py` و بهروزرسانی کش `sw.js` را فراموش نکنید.
+فایلهای پشتیبانی بومی در `pwa/widgets/` نگهداری میشوند و `python install_widgets.py` آنها را (شامل drawableها) دوباره به `pwa/app/` کپی میکند و receiverهای مربوطه را بدون تکرار در manifest ثبت مینماید. بعد از هر تغییر در منبع وب یا ویجت، PWA را بسازید و برای تغییرات بومی TWA را نیز با Bubblewrap دوباره بسازید و روی گوشی نصب کنید.
 
 نکتهٔ ویندوز: مسیر JDK نباید فاصله داشته باشد، چون Bubblewrap دستور `apksigner` را بدون کوتیشن اجرا می‌کند و مسیرهایی مثل `C:\Program Files\...` شکست می‌خورند. راه‌حل: یک junction بسازید و همان را به Bubblewrap بدهید:
 
@@ -229,7 +229,7 @@ bubblewrap updateConfig --jdkPath "$env:USERPROFILE\jdk17"
 
 بعد از هر تغییر در `index.html`، `css/` یا `js/`:
 
-1. مقدار `CACHE_NAME` در `sw.js` را بالا ببرید (مثلاً `konkur-shell-v1-0-9-5`).
+1. مقدار `CACHE_NAME` در `sw.js` را بالا ببرید.
 2. `version` در `manifest.json` را به‌روز کنید.
 3. در `pwa/twa-manifest.json` مقدار `appVersion` و `appVersionCode` را بالا ببرید (کلید نام نسخه `appVersion` است، نه `appVersionName`).
 4. دوباره `bubblewrap build` بزنید.

@@ -827,6 +827,8 @@ function normalizeExam(e){
   if(!e || typeof e!=='object') return null;
   return {
     id:e.id||uid(),
+    kind:e.kind==='topical'?'topical':'mock',
+    provider:e.provider==='ghalamchi'?'ghalamchi':'maz',
     name:String(e.name||'آزمون'),
     date:e.date||TODAY_KEY,
     startMin:+e.startMin||480,
@@ -835,6 +837,8 @@ function normalizeExam(e){
     resultsSource:e.resultsSource==='answers'||e.resultsSource==='manual'?e.resultsSource:null,
     subjects:(e.subjects && typeof e.subjects==='object')?e.subjects:null,
     includedSubjects:Array.isArray(e.includedSubjects)?e.includedSubjects.slice():null,
+    subjectOrder:Array.isArray(e.subjectOrder)?e.subjectOrder.map(String):null,
+    questionOrder:Array.isArray(e.questionOrder)?e.questionOrder.map(String):null,
     totalTaraz:e.totalTaraz!=null?+e.totalTaraz:null,
     participants:e.participants!=null?+e.participants:null,
     rankCountry:e.rankCountry!=null?+e.rankCountry:(e.rank!=null?+e.rank:null),
@@ -866,7 +870,7 @@ function defaultState(){
       subOptions: e.subOptions ? e.subOptions.map(o=>({...o})) : []
     })),
     activities:[],sessions:[],classes,sleeps:[],phones:[],exams:[],
-    settings:{goalHours:40,tbStartHour:6,tbEndHour:24,examsEnabled:true,examDuration:3,examName:'آزمایشی',otherColor:OTHER_COLOR,classViewMode:'compact',hideClasses:false,includeEleventhFinal:false,subjectOrderVersion:1}
+    settings:{goalHours:40,tbStartHour:6,tbEndHour:24,examsEnabled:true,examDuration:3,examName:'آزمایشی',examProvider:'maz',otherColor:OTHER_COLOR,classViewMode:'compact',hideClasses:false,includeEleventhFinal:false,subjectOrderVersion:1}
   };
 }
 
@@ -2223,8 +2227,10 @@ function subjectsForPie(){return[...state.subjects];}
 function examPctFromCounts(c,w,b,withNegative){c=+c||0;w=+w||0;b=+b||0;const t=c+w+b;if(!t)return null;if(withNegative)return(3*c-w)/(3*t)*100;return(c/t)*100;}
 function examTotals(exam){
   let c=0,w=0,b=0;
-  const spec=specializedSubjectNames();
-  if(exam&&exam.subjects)Object.entries(exam.subjects).forEach(([name,d])=>{if(!spec.includes(name))return;c+=+d.correct||0;w+=+d.wrong||0;b+=+d.blank||0;});
+  const allowed=exam&&exam.kind==='topical'
+    ?new Set(examSubjectNames(exam))
+    :new Set(specializedSubjectNames());
+  if(exam&&exam.subjects)Object.entries(exam.subjects).forEach(([name,d])=>{if(!allowed.has(name))return;c+=+d.correct||0;w+=+d.wrong||0;b+=+d.blank||0;});
   const t=c+w+b;
   return{c,w,b,t,pctNeg:examPctFromCounts(c,w,b,true),pctRaw:examPctFromCounts(c,w,b,false)};
 }
@@ -2233,13 +2239,19 @@ function examSubjectNames(exam){
   const included=Array.isArray(exam.includedSubjects)&&exam.includedSubjects.length
     ? new Set(exam.includedSubjects)
     : new Set(exam.subjects?Object.keys(exam.subjects):[]);
-  return state.subjects.filter(subject=>subject.type==='specialized'&&included.has(subject.name))
-    .map(subject=>subject.name);
+  const subjects=state.subjects.filter(subject=>
+    included.has(subject.name)&&(exam.kind==='topical'||subject.type==='specialized')
+  ).map(subject=>subject.name);
+  if(Array.isArray(exam.subjectOrder)){
+    const rank=new Map(exam.subjectOrder.map((name,index)=>[name,index]));
+    subjects.sort((a,b)=>(rank.get(a)??Number.MAX_SAFE_INTEGER)-(rank.get(b)??Number.MAX_SAFE_INTEGER));
+  }
+  return subjects;
 }
 function examNeedsAttention(exam){
   if(!exam||!Array.isArray(exam.questions))return[];
-  const spec=specializedSubjectNames();
-  return exam.questions.filter(q=>spec.includes(q.subject)).filter(q=>{
+  const allowed=new Set(examSubjectNames(exam));
+  return exam.questions.filter(q=>allowed.has(q.subject)).filter(q=>{
     const st=qStatus(q);
     if(st==='correct'||st==='pending')return false;
     if(q.noteHidden)return false;
@@ -2253,13 +2265,21 @@ function ensureContinuousNumbering(exam){
   const sorted=getSortedQuestions(exam);
   if(sorted.every((question,index)=>question.number===index+1))return;
   sorted.forEach((q,i)=>{q.number=i+1;});
+  exam.questionOrder=sorted.map(question=>question.id);
   save();
 }
 function getSortedQuestions(exam){
   if(!exam||!Array.isArray(exam.questions))return[];
-  const spec=specializedSubjectNames();
-  const valid=exam.questions.filter(q=>spec.includes(q.subject));
-  const subjOrder=state.subjects.map(s=>s.name);
+  const allowed=exam.kind==='topical'
+    ?new Set(Array.isArray(exam.includedSubjects)?exam.includedSubjects:[])
+    :new Set(specializedSubjectNames());
+  const valid=exam.questions.filter(q=>allowed.has(q.subject));
+  if(Array.isArray(exam.questionOrder)&&exam.questionOrder.length){
+    const rank=new Map(exam.questionOrder.map((id,index)=>[id,index]));
+    return [...valid].sort((a,b)=>(rank.get(a.id)??Number.MAX_SAFE_INTEGER)-(rank.get(b.id)??Number.MAX_SAFE_INTEGER)||a.number-b.number);
+  }
+  const subjOrder=Array.isArray(exam.subjectOrder)&&exam.subjectOrder.length
+    ?exam.subjectOrder:state.subjects.map(s=>s.name);
   return[...valid].sort((a,b)=>{
     const ia=subjOrder.indexOf(a.subject),ib=subjOrder.indexOf(b.subject);
     if(ia!==ib)return(ia<0?99:ia)-(ib<0?99:ib);
@@ -2300,7 +2320,6 @@ function updateContextButton(viewName){
 
 function switchView(name){
   if(typeof closePlanDrawer==='function')closePlanDrawer();
-  if(typeof closeExamPoolScreen==='function')closeExamPoolScreen();
   if(name === 'class'){
     if(state.settings.hideClasses){ toast('بخش کلاس‌ها مخفی است'); return; }
     if(typeof setOverviewTab==='function')setOverviewTab('class');

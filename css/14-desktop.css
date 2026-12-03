@@ -428,15 +428,18 @@
     gap: 0 var(--gap);
     overflow: hidden;
   }
-  #view-plan > #planViewSeg {
+  #view-plan > .plan-nav-row {
     grid-column: 1;
     grid-row: 1;
-    display: inline-flex;
-    width: auto;
+    display: flex;
+    width: 100%;
     justify-self: center;
     align-self: start;
     margin: 0 0 8px;
+    justify-content: center;
   }
+  #view-plan > .plan-nav-row #planViewSeg { flex: 0 0 auto; width: auto; }
+  #view-plan[data-plan-view="pool"] .plan-layout > .ep-screen { grid-column: 1; grid-row: 2; }
   .plan-layout {
     display: contents;
   }
@@ -535,7 +538,7 @@
   #examCompareOverlay .exam-compare-charts-card .exam-charts-row { grid-template-columns: 1fr; }
   #examCompareOverlay { left: 0; right: var(--sidebar-w); top: var(--topbar-h); bottom: 0; }
   #examCompareOverlay .wr-shell { max-width: 1120px; padding: var(--main-pad); }
-  #examOverlay .exam-overlay-inner { max-width: 1000px; padding: 20px 24px 80px; }
+  #examOverlay .exam-overlay-inner { max-width: 1000px; padding: 20px 24px 0; }
 
   .toast { bottom: 40px; }
 

@@ -8,21 +8,31 @@
 let actSubject=state.subjects[0]?state.subjects[0].name:'';
 let actQuickMin=60;
 let actSelectedJDN=TODAY_JDN;
-let activityMode='timer'; // ???????: ?? ??? ?????
+let activityMode='timer'; // timer = در حال انجام • weekly = انجام شده
+let actLiveTopic='';
+let actLiveSid=null;
+try{
+  const savedFocus=JSON.parse(localStorage.getItem('focusActivityContext')||'null');
+  if(savedFocus&&typeof savedFocus.subject==='string'&&allSubjectsForSelect().some(s=>s.name===savedFocus.subject)){
+    actSubject=savedFocus.subject;
+    actLiveTopic=typeof savedFocus.topic==='string'?savedFocus.topic:'';
+    actLiveSid=typeof savedFocus.sid==='string'?savedFocus.sid:null;
+  }
+}catch(e){console.warn('[activity] Could not restore focus context:',e);}
 
 /* ============ ACTIVITY TABS ============ */
 function applyActivityTab(){
-  const logPane=document.getElementById('activityLogPane');
   const timerPane=document.getElementById('activityTimerPane');
   const weeklyPane=document.getElementById('activityWeeklyPane');
-  if(!logPane||!timerPane)return;
-  logPane.classList.toggle('hidden',activityMode!=='log');
-  timerPane.classList.toggle('hidden',activityMode!=='timer');
+  const activityView=document.getElementById('view-activity');
+  if(activityView) activityView.classList.toggle('activity-weekly-mode',activityMode==='weekly');
+  if(timerPane) timerPane.classList.toggle('hidden',activityMode!=='timer');
   if(weeklyPane) weeklyPane.classList.toggle('hidden',activityMode!=='weekly');
   document.querySelectorAll('#activityModeSeg .seg-btn').forEach(b=>{
     b.classList.toggle('active',b.dataset.amode===activityMode);
   });
   if(activityMode==='timer'){
+    renderTodayBoard();
     try{ if(typeof renderTracker==='function') renderTracker(); }catch(e){console.warn('[activity] renderTracker failed:', e);}
     try{ if(typeof updateTimerDisplay==='function') updateTimerDisplay(); }catch(e){console.warn('[activity] updateTimerDisplay failed:', e);}
   }else if(activityMode==='weekly'){
@@ -30,7 +40,7 @@ function applyActivityTab(){
   }
 }
 function setActivityMode(mode){
-  if(mode!=='log'&&mode!=='timer'&&mode!=='weekly')return;
+  if(mode!=='timer'&&mode!=='weekly')return;
   activityMode=mode;
   applyActivityTab();
 }
@@ -41,6 +51,293 @@ if(_activityModeSeg){
     if(!btn) return;
     setActivityMode(btn.dataset.amode);
   });
+}
+
+/* ============ FOCUS MODE + TODAY BOARD ============ */
+const focusModeRoot=document.getElementById('focusMode');
+if(focusModeRoot&&focusModeRoot.parentElement!==document.body) document.body.appendChild(focusModeRoot);
+
+function actIsLive(){
+  try{
+    if(typeof timerState!=='undefined' && timerState && timerState.isRunning) return true;
+    if(typeof getTotalStudyMs==='function' && getTotalStudyMs()>0) return true;
+  }catch(e){}
+  return false;
+}
+function renderFocusTask(){
+  const subjEl=document.getElementById('fmSubject');
+  const topicEl=document.getElementById('fmTopic');
+  const dot=document.getElementById('fmDot');
+  const chip=document.getElementById('fmBlockChip');
+  if(subjEl) subjEl.textContent=actSubject||'—';
+  if(topicEl) topicEl.textContent=actLiveTopic||'';
+  if(dot) dot.style.background=subjColor(actSubject);
+  if(chip) chip.textContent=actLiveSid?'برنامهٔ امروز':'فعالیت مستقل از برنامه';
+}
+function renderFocusMiniBar(){
+  const bar=document.getElementById('focusMiniBar');
+  if(!bar) return;
+  const activeView=document.querySelector('.view.active');
+  const sectionSelector=activeView?.querySelector('.plan-nav-row, .seg');
+  const selectorRect=sectionSelector?.getBoundingClientRect();
+  const aboveSelector=!!selectorRect&&selectorRect.height>0&&selectorRect.top>window.innerHeight*.55;
+  document.body.classList.toggle('focus-mini-above-selector',aboveSelector);
+  if(aboveSelector){
+    const bottom=Math.max(84,window.innerHeight-selectorRect.top+6);
+    document.body.style.setProperty('--focus-mini-selector-bottom',`calc(${bottom}px + env(safe-area-inset-bottom))`);
+  }else{
+    document.body.style.removeProperty('--focus-mini-selector-bottom');
+  }
+  const focusOpen=document.getElementById('focusMode')?.classList.contains('open');
+  const visible=actIsLive()&&!focusOpen;
+  bar.classList.toggle('visible',visible);
+  bar.setAttribute('aria-hidden',String(!visible));
+  if(!visible) return;
+  const subject=document.getElementById('focusMiniSubject');
+  const topic=document.getElementById('focusMiniTopic');
+  const time=document.getElementById('focusMiniTime');
+  const dot=document.getElementById('focusMiniDot');
+  if(subject) subject.textContent=actSubject||'—';
+  if(topic) topic.textContent=actLiveTopic||'در حال مطالعه';
+  if(time) time.textContent=document.getElementById('timerDisplay')?.textContent||'00:00:00';
+  if(dot) dot.style.background=subjColor(actSubject);
+}
+function openFocusMode(){
+  const fm=document.getElementById('focusMode');
+  if(!fm) return;
+  fm.classList.add('open');
+  fm.setAttribute('aria-hidden','false');
+  document.body.classList.add('focus-open');
+  renderFocusTask();
+  renderFocusMiniBar();
+  try{ if(typeof renderTracker==='function') renderTracker(); }catch(e){}
+  try{ if(typeof updateTimerDisplay==='function') updateTimerDisplay(); }catch(e){}
+  try{ if(typeof updateUnifiedSaveState==='function') updateUnifiedSaveState(); }catch(e){}
+}
+function minimizeFocusMode(){
+  const fm=document.getElementById('focusMode');
+  if(fm){ fm.classList.remove('open'); fm.setAttribute('aria-hidden','true'); }
+  document.body.classList.remove('focus-open');
+  renderFocusMiniBar();
+  renderTodayBoard();
+}
+function closeFocusMode(){
+  minimizeFocusMode();
+  if(!actIsLive()){
+    actLiveTopic='';
+    actLiveSid=null;
+    try{localStorage.removeItem('focusActivityContext');}catch(e){console.warn('[activity] Could not clear focus context:',e);}
+  }
+  renderFocusMiniBar();
+}
+function confirmDiscardFocusActivity(){
+  openModal(`
+    <div class="modal-head">
+      <div class="card-title">لغو فعالیت جاری</div>
+      <button class="icon-btn" data-close type="button" aria-label="بستن">✕</button>
+    </div>
+    <p class="muted mt-8">زمان مطالعه و شمارندهٔ تست این فعالیت ثبت نمی‌شوند و حذف خواهند شد. مطمئنی؟</p>
+    <div class="row mt-16">
+      <button class="btn ghost" data-close type="button">ادامهٔ فعالیت</button>
+      <button class="btn danger" id="fmCancelConfirm" type="button">لغو و حذف</button>
+    </div>
+  `);
+  const confirmBtn=document.getElementById('fmCancelConfirm');
+  if(!confirmBtn) return;
+  confirmBtn.onclick=()=>{
+    if(typeof timerReset==='function') timerReset(true);
+    if(typeof trkCounts!=='undefined'){
+      trkCounts={correct:0,wrong:0,blank:0};
+      if(typeof saveTracker==='function') saveTracker();
+      if(typeof renderTracker==='function') renderTracker();
+    }
+    closeModal();
+    closeFocusMode();
+    renderTodayBoard();
+    toast('فعالیت بدون ثبت لغو شد');
+  };
+}
+function actStart(subject,opts){
+  opts=opts||{};
+  if(actIsLive()){
+    if(subject && subject!==actSubject) toast('یک فعالیت باز است؛ اول آن را ثبت کن');
+    openFocusMode();
+    return;
+  }
+  if(subject) actSubject=subject;
+  actLiveTopic=opts.topic||'';
+  actLiveSid=opts.sid||null;
+  try{localStorage.setItem('focusActivityContext',JSON.stringify({subject:actSubject,topic:actLiveTopic,sid:actLiveSid}));}
+  catch(e){console.warn('[activity] Could not save focus context:',e);}
+  if(typeof timerState!=='undefined' && !timerState.isRunning){
+    try{ if(typeof timerReset==='function') timerReset(true); }catch(e){}
+    try{ if(typeof timerToggle==='function') timerToggle(); }catch(e){}
+  }
+  openFocusMode();
+  renderTodayBoard();
+}
+function actTodaySessions(){
+  try{
+    return sessionsOfDay(TODAY_KEY).filter(s=>!s.done)
+      .sort((a,b)=>{
+        if(a.startMin==null&&b.startMin!=null)return -1;
+        if(a.startMin!=null&&b.startMin==null)return 1;
+        return (+a.startMin||0)-(+b.startMin||0);
+      });
+  }catch(e){ return []; }
+}
+function renderTodayBoard(){
+  const box=document.getElementById('actTodayBoard');
+  if(!box) return;
+  const dayActs=state.activities.filter(a=>a.date===TODAY_KEY);
+  const studyMin=sumMinutes(dayActs.filter(a=>a.subject!==OTHER_SUBJECT));
+  const tb=testsBreakdown(dayActs);
+  const sessions=actTodaySessions();
+  const planned=sessions.reduce((n,s)=>n+(+s.durMin||0),0);
+  const now=new Date();
+  const nowMin=now.getHours()*60+now.getMinutes();
+  const live=actIsLive();
+
+  const renderAgendaGroup=(items,untimed)=>items.length?`
+    <div class="act-timeline-group${untimed?' untimed':''}">
+      <div class="atl-group-title">${untimed?'بدون ساعت':'زمان‌بندی‌شده'}</div>
+      ${items.map(s=>{
+        const isNow=s.startMin!=null && s.startMin<=nowMin && nowMin<s.startMin+(+s.durMin||0);
+        const isLive=!!actLiveSid && actLiveSid===s.id && live;
+        const cls='act-tl-row'+(untimed?' untimed':'')+(isLive?' live':'')+(isNow?' now':'');
+        const topic=[s.topic||'',s.durMin?hmTotalStr(s.durMin):''].filter(Boolean).join(' • ');
+        const action=`<button class="atl-play" type="button" data-act-start="${esc(s.subject)}" data-sid="${s.id}" data-topic="${esc(s.topic||'')}" title="${isLive?'ادامه':'شروع'}">${isLive?'↗':'▶'}</button>`;
+        const timeLabel=untimed?'بدون ساعت':minToStr(s.startMin);
+        return `<div class="${cls}"><div class="atl-time">${timeLabel}</div><div class="atl-rail"><span class="atl-dot" style="--atl-color:${subjColor(s.subject)}"></span></div><div class="atl-main"><div class="atl-subj">${esc(s.subject)}</div>${topic?`<div class="atl-topic">${esc(topic)}</div>`:''}</div>${action}</div>`;
+      }).join('')}
+    </div>`:'';
+  const untimedSessions=sessions.filter(s=>s.startMin==null);
+  const timedSessions=sessions.filter(s=>s.startMin!=null);
+  const rows=sessions.length
+    ?renderAgendaGroup(untimedSessions,true)+renderAgendaGroup(timedSessions,false)
+    :'<div class="act-empty-board">برای اضافه کردن برنامه برای امروز به <button type="button" class="act-plan-link" data-go-today-plan>بخش برنامه‌ریزی</button> برو.</div>';
+
+  const tiles=allSubjectsForSelect().filter(s=>s.name!==EXAM_SUBJECT).map(s=>{
+    const isLive=live && s.name===actSubject;
+    const mins=sumMinutes(dayActs.filter(a=>a.subject===s.name));
+    const liveMins=isLive&&typeof getTotalStudyMs==='function'?Math.floor(getTotalStudyMs()/60000):0;
+    const total=mins+liveMins;
+    return `<div class="act-subj-tile${isLive?' live':''}" style="--c:${s.color}"><span class="ast-dot"></span><div class="ast-main"><b>${esc(s.name)}</b><small>${total>0?'امروز '+hmTotalStr(total):'امروز —'}</small></div>${isLive?'<button class="ast-play ast-open" type="button" data-act-open title="ادامهٔ تمرکز">↗</button>':`<button class="ast-play" type="button" data-act-start="${esc(s.name)}" title="شروع">▶</button>`}</div>`;
+  }).join('');
+
+  const nextSession=sessions.find(s=>!s.done && s.startMin>=nowMin)||sessions.find(s=>!s.done);
+  const nowLabel=live?'ادامهٔ تمرکز':nextSession?'شروع '+esc(nextSession.subject):'شروع سریع';
+
+  box.innerHTML=`
+    <section class="act-board">
+      <div class="act-board-hero">
+        <div class="abh-top">
+          <div>
+            <div class="abh-eyebrow">در حال انجام</div>
+            <div class="abh-title">برنامهٔ امروز</div>
+            <div class="abh-date">${DOW[dowIndex(TODAY_JDN)]} ${fa(TODAY_J.jd)} ${MONTHS[TODAY_J.jm-1]}</div>
+          </div>
+          <button class="act-now-btn" type="button" data-act-now>▶ ${nowLabel}</button>
+        </div>
+        <div class="act-stats">
+          <div><b>${hmTotalStr(studyMin)}</b><span>مطالعهٔ امروز</span></div>
+          <div><b>${fa(tb.t)}</b><span>تست امروز</span></div>
+          <div><b>${fa(sessions.length)}</b><span>بازهٔ باقی‌مانده</span></div>
+        </div>
+      </div>
+
+      <div class="act-board-grid">
+        <div class="card act-panel act-plan-panel">
+          <div class="act-sec-head"><span>برنامهٔ امروز</span><span class="muted">${planned?hmTotalStr(planned)+' برنامه':'—'}</span></div>
+          <div class="act-timeline">${rows}</div>
+        </div>
+        <div class="card act-panel act-subjects-panel">
+          <div class="act-sec-head"><span>همه دروس</span><span class="muted">شروع سریع</span></div>
+          <div class="act-subject-grid">${tiles}</div>
+        </div>
+      </div>
+    </section>`;
+}
+const _actBoard=document.getElementById('actTodayBoard');
+if(_actBoard){
+  _actBoard.addEventListener('click',(e)=>{
+    const open=e.target.closest('[data-act-open]');
+    if(open){ openFocusMode(); return; }
+    const start=e.target.closest('[data-act-start]');
+    if(start){ actStart(start.dataset.actStart,{sid:start.dataset.sid||null,topic:start.dataset.topic||''}); return; }
+    const nowBtn=e.target.closest('[data-act-now]');
+    if(nowBtn){
+      if(actIsLive()){ openFocusMode(); return; }
+      const sessions=actTodaySessions();
+      const now=new Date();const nowMin=now.getHours()*60+now.getMinutes();
+      const target=sessions.find(s=>!s.done && s.startMin!=null && s.startMin>=nowMin)||sessions.find(s=>!s.done);
+      if(target) actStart(target.subject,{sid:target.id,topic:target.topic||''});
+      else openQuickStartChooser();
+      return;
+    }
+    const planLink=e.target.closest('[data-go-today-plan]');
+    if(planLink){
+      switchView('plan');
+      selectPlanView('timeline');
+      gotoToday();
+    }
+  });
+}
+const _fmClose=document.getElementById('fmClose');
+if(_fmClose) _fmClose.onclick=minimizeFocusMode;
+const _fmBackdrop=document.getElementById('fmBackdrop');
+if(_fmBackdrop) _fmBackdrop.onclick=minimizeFocusMode;
+const _fmCancel=document.getElementById('fmCancel');
+if(_fmCancel) _fmCancel.onclick=confirmDiscardFocusActivity;
+const _actWeeklyAdd=document.getElementById('actWeeklyAdd');
+if(_actWeeklyAdd){
+  _actWeeklyAdd.onclick=()=>{
+    const now=new Date();
+    const nowMin=Math.floor((now.getHours()*60+now.getMinutes())/15)*15;
+    const startMin=Math.max(START_MIN,Math.min(END_MIN-60,nowMin));
+    const subject=actSubject||((allSubjectsForSelect()[0]||{}).name||OTHER_SUBJECT);
+    const activity={
+      id:uid(),date:TODAY_KEY,subject,topic:'',
+      startMin,endMin:Math.min(END_MIN,startMin+60),minutes:Math.min(60,END_MIN-startMin),
+      tests:null,ts:Date.now()
+    };
+    openEditActivityModal(activity,()=>{
+      renderActivityList();renderDashboard();renderPlanCalendar();renderTodayBoard();
+    });
+  };
+}
+const _focusMiniResume=document.getElementById('focusMiniResume');
+if(_focusMiniResume) _focusMiniResume.onclick=()=>{
+  if(!document.getElementById('view-activity')?.classList.contains('active')) switchView('activity');
+  openFocusMode();
+};
+renderFocusMiniBar();
+setInterval(renderFocusMiniBar,1000);
+
+function openQuickStartChooser(){
+  const subjects=allSubjectsForSelect().filter(s=>s.name!==EXAM_SUBJECT);
+  if(!subjects.length){toast('اول یک درس اضافه کن');return;}
+  const selected=subjects.some(s=>s.name===actSubject)?actSubject:subjects[0].name;
+  openModal(`
+    <div class="modal-head">
+      <div class="card-title">شروع سریع</div>
+      <button class="icon-btn" data-close type="button" aria-label="بستن">✕</button>
+    </div>
+    <label class="lbl mt-0" for="quickStartSubject">درس</label>
+    <select class="input" id="quickStartSubject">${subjectSelectOptions(subjects,selected,false)}</select>
+    <label class="lbl" for="quickStartTopic">مبحث (اختیاری)</label>
+    <input class="input" id="quickStartTopic" placeholder="مثلاً فصل یا گفتار">
+    <div class="row mt-16">
+      <button class="btn ghost" data-close type="button">انصراف</button>
+      <button class="btn primary" id="quickStartConfirm" type="button">▶ شروع</button>
+    </div>
+  `);
+  document.getElementById('quickStartConfirm').onclick=()=>{
+    const subject=document.getElementById('quickStartSubject').value;
+    const topic=document.getElementById('quickStartTopic').value.trim();
+    closeModal();
+    actStart(subject,{topic});
+  };
 }
 
 /* ============ SUBJECT CHIPS ============ */
@@ -58,66 +355,83 @@ function renderActivityHeader(){
 /* ============ INIT FORM ============ */
 function initActivityForm(){
   renderActSubjects();
+  const startHost=document.getElementById('actStartTime');
+  const endHost=document.getElementById('actEndTime');
   let startTp=getTimePair('actStart');
   let endTp=getTimePair('actEnd');
-  if(!startTp){
-    startTp=mountTimePair('actStart',document.getElementById('actStartTime'),{
+  if(startHost && !startTp){
+    startTp=mountTimePair('actStart',startHost,{
       onChange:()=>updateActDuration()
     });
     const now=new Date();let nowM=now.getHours()*60+now.getMinutes();
     nowM=Math.max(START_MIN,Math.min(END_MIN-60,Math.floor(nowM/SNAP)*SNAP));
     startTp.set(nowM);
   }
-  if(!endTp){
-    endTp=mountTimePair('actEnd',document.getElementById('actEndTime'),{
+  if(endHost && !endTp){
+    endTp=mountTimePair('actEnd',endHost,{
       onChange:()=>updateActDuration()
     });
-    const s=startTp.get();const base=s!=null?s:16*60;
+    const s=startTp?startTp.get():null;const base=s!=null?s:16*60;
     endTp.set(Math.min(END_MIN,base+actQuickMin));
   }
-  document.querySelectorAll('#actQuickChips .quick-chip').forEach(chip=>{
-    chip.onclick=()=>{
-      document.querySelectorAll('#actQuickChips .quick-chip').forEach(c=>c.classList.remove('active'));
-      chip.classList.add('active');
-      actQuickMin=+chip.dataset.min;
-      const s=getTimePairValue('actStart');
-      if(s!=null)setTimePairValue('actEnd',Math.min(END_MIN,s+actQuickMin));
-      updateActDuration();
-    };
-  });
+  const quickBox=document.getElementById('actQuickChips');
+  if(quickBox){
+    quickBox.querySelectorAll('.quick-chip').forEach(chip=>{
+      chip.onclick=()=>{
+        quickBox.querySelectorAll('.quick-chip').forEach(c=>c.classList.remove('active'));
+        chip.classList.add('active');
+        actQuickMin=+chip.dataset.min;
+        const s=getTimePairValue('actStart');
+        if(s!=null)setTimePairValue('actEnd',Math.min(END_MIN,s+actQuickMin));
+        updateActDuration();
+      };
+    });
+  }
   renderActivityHeader();updateActDuration();updateActTestsVisibility();
+  renderTodayBoard();
   applyActivityTab();
 }
-document.getElementById('actPrevDay').onclick=()=>{actSelectedJDN--;renderActivityHeader();};
-document.getElementById('actNextDay').onclick=()=>{if(actSelectedJDN>=TODAY_JDN)return;actSelectedJDN++;renderActivityHeader();};
-document.getElementById('actTodayBtn').onclick=()=>{actSelectedJDN=TODAY_JDN;renderActivityHeader();};
+const _actPrevDay=document.getElementById('actPrevDay');
+if(_actPrevDay)_actPrevDay.onclick=()=>{actSelectedJDN--;renderActivityHeader();};
+const _actNextDay=document.getElementById('actNextDay');
+if(_actNextDay)_actNextDay.onclick=()=>{if(actSelectedJDN>=TODAY_JDN)return;actSelectedJDN++;renderActivityHeader();};
+const _actTodayBtn=document.getElementById('actTodayBtn');
+if(_actTodayBtn)_actTodayBtn.onclick=()=>{actSelectedJDN=TODAY_JDN;renderActivityHeader();};
 function renderActSubjects(){
-  const box=document.getElementById('actSubjects');const list=allSubjectsForSelect();
-  if(!list.find(s=>s.name===actSubject))actSubject=list[0].name;
+  const list=allSubjectsForSelect();
+  if(!list.find(s=>s.name===actSubject))actSubject=list[0]?list[0].name:'';
+  const box=document.getElementById('actSubjects');
+  if(!box) return;
   box.innerHTML=list.map(s=>`<div class="chip chip-subj ${s.name===actSubject?'active':''}" data-subj="${esc(s.name)}" style="--c:${s.color};border-color:${s.color}55;background:${s.color}1a">${esc(s.name)}</div>`).join('');
   updateActTestsVisibility();
 }
-document.getElementById('actSubjects').addEventListener('click',(e)=>{const c=e.target.closest('.chip[data-subj]');if(!c)return;actSubject=c.dataset.subj;renderActSubjects();});
-document.getElementById('actTestsToggle').addEventListener('change',(e)=>{document.getElementById('actTestsToggleCard').classList.toggle('on',e.target.checked);document.getElementById('actTestFields').classList.toggle('hidden',!e.target.checked);updateActPercent();});
-['actCorrect','actWrong','actBlank'].forEach(id=>{document.getElementById(id).addEventListener('input',updateActPercent);});
+const _actSubjectsBox=document.getElementById('actSubjects');
+if(_actSubjectsBox)_actSubjectsBox.addEventListener('click',(e)=>{const c=e.target.closest('.chip[data-subj]');if(!c)return;actSubject=c.dataset.subj;renderActSubjects();});
+const _actTestsToggle=document.getElementById('actTestsToggle');
+if(_actTestsToggle)_actTestsToggle.addEventListener('change',(e)=>{document.getElementById('actTestsToggleCard').classList.toggle('on',e.target.checked);document.getElementById('actTestFields').classList.toggle('hidden',!e.target.checked);updateActPercent();});
+['actCorrect','actWrong','actBlank'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('input',updateActPercent);});
 
 function updateActPercent(){
-  const c=+document.getElementById('actCorrect').value||0,w=+document.getElementById('actWrong').value||0,b=+document.getElementById('actBlank').value||0;
+  const cEl=document.getElementById('actCorrect'),wEl=document.getElementById('actWrong'),bEl=document.getElementById('actBlank');
+  const c=cEl?+cEl.value||0:0,w=wEl?+wEl.value||0:0,b=bEl?+bEl.value||0:0;
   const t=c+w+b;const p=t?Math.max(0,Math.round((3*c-w)/(3*t)*100)):0;
-  document.getElementById('actPercentLive').textContent=fa(p)+'٪';
+  const out=document.getElementById('actPercentLive');
+  if(out) out.textContent=fa(p)+'٪';
 }
 function updateActDuration(){
+  const d=document.getElementById('actDuration');
+  if(!d) return;
   const s=getTimePairValue('actStart');
   const e=getTimePairValue('actEnd');
-  const d=document.getElementById('actDuration');
   if(s==null||e==null){d.textContent='مدت: —';d.style.color='';return;}
   if(e>s){d.textContent='مدت: '+hmString(e-s);d.style.color='#22d3ee';}
   else if(e===s){d.textContent='شروع و پایان برابر';d.style.color='#f43f5e';}
   else{d.textContent='پایان باید بعد از شروع باشد';d.style.color='#f43f5e';}
 }
 
-/* ============ SAVE ACTIVITY ============ */
-document.getElementById('actSave').onclick=()=>{
+/* ============ SAVE ACTIVITY (legacy manual form, kept if markup exists) ============ */
+const _actSaveBtn=document.getElementById('actSave');
+if(_actSaveBtn)_actSaveBtn.onclick=()=>{
   if(!actSubject){toast('اول یک درس اضافه کن');return;}
   const dateKey=jKey(d2j(actSelectedJDN));
   const sMin=getTimePairValue('actStart');
@@ -135,7 +449,7 @@ document.getElementById('actSave').onclick=()=>{
   document.getElementById('actTestsToggle').checked=false;
   document.getElementById('actTestsToggleCard').classList.remove('on');
   document.getElementById('actTestFields').classList.add('hidden');
-  renderActivityList();renderDashboard();renderPlanCalendar();
+  renderActivityList();renderDashboard();renderPlanCalendar();renderTodayBoard();
   if(typeof renderWeeklyReport==='function') renderWeeklyReport();
   toast('ثبت شد ✓');
 };
@@ -252,14 +566,15 @@ function renderActivityList(){
   box.innerHTML=html;
 }
 document.getElementById('actList').addEventListener('click',(e)=>{
-  const ed=e.target.closest('[data-edit]');if(ed){const a=state.activities.find(x=>x.id===ed.dataset.edit);if(a)openEditActivityModal(a,()=>{renderActivityList();renderDashboard();renderPlanCalendar();if(typeof renderWeeklyReport==='function') renderWeeklyReport();});return;}
-  const del=e.target.closest('[data-del]');if(del){state.activities=state.activities.filter(a=>a.id!==del.dataset.del);save();renderActivityList();renderDashboard();renderPlanCalendar();if(typeof renderWeeklyReport==='function') renderWeeklyReport();toast('حذف شد');}
+  const ed=e.target.closest('[data-edit]');if(ed){const a=state.activities.find(x=>x.id===ed.dataset.edit);if(a)openEditActivityModal(a,()=>{renderActivityList();renderDashboard();renderPlanCalendar();renderTodayBoard();if(typeof renderWeeklyReport==='function') renderWeeklyReport();});return;}
+  const del=e.target.closest('[data-del]');if(del){state.activities=state.activities.filter(a=>a.id!==del.dataset.del);save();renderActivityList();renderDashboard();renderPlanCalendar();renderTodayBoard();if(typeof renderWeeklyReport==='function') renderWeeklyReport();toast('حذف شد');}
 });
 
 /* ============ EDIT ACTIVITY ============ */
 function openEditActivityModal(a,onDone,draft){
-  const dateKey=draft?.date||a.date;
-  const subject=draft?.subject||a.subject;
+  const isNew=!state.activities.includes(a);
+  const dateKey=draft?.date||a.date||TODAY_KEY;
+  const subject=draft?.subject||a.subject||actSubject;
   const list=allSubjectsForSelect();const subjOpts=subjectSelectOptions(list,subject,true);
   const canTests=subjectCanHaveTests(subject);
   const testsEnabled=draft?draft.testsEnabled:!!a.tests;
@@ -269,7 +584,7 @@ function openEditActivityModal(a,onDone,draft){
   const testCounts=draft?draft.testCounts:(a.tests||{});
   openModal(`
     <div class="modal-head">
-      <div class="card-title">ویرایش فعالیت</div>
+      <div class="card-title">${isNew?'ثبت فعالیت':'ویرایش فعالیت'}</div>
       <button class="icon-btn" data-close>✕</button>
     </div>
     <label class="lbl mt-0">تاریخ</label>
@@ -294,10 +609,10 @@ function openEditActivityModal(a,onDone,draft){
       </div>
     </div>
     <div class="row mt-16">
-      <button class="btn danger" id="eaDel">حذف</button>
+      ${isNew?'':'<button class="btn danger" id="eaDel">حذف</button>'}
       <button class="btn primary" id="eaSave">ذخیره</button>
     </div>
-    <button class="btn session-convert mt-8" id="eaConvertToSession">🔄 تبدیل به تایم‌بلاک</button>
+    ${isNew?'':'<button class="btn session-convert mt-8" id="eaConvertToSession">🔄 تبدیل به تایم‌بلاک</button>'}
   `);
   const startTp=mountTimePair('eaStart',document.getElementById('eaStartWrap'),{value:startValue!=null?startValue:null});
   const endTp=mountTimePair('eaEnd',document.getElementById('eaEndWrap'),{value:endValue!=null?endValue:null});
@@ -323,7 +638,7 @@ function openEditActivityModal(a,onDone,draft){
     });
   };
   tgl.onchange=()=>{document.getElementById('eaTestsCard').classList.toggle('on',tgl.checked);document.getElementById('eaTestFields').classList.toggle('hidden',!tgl.checked);};
-  document.getElementById('eaSubject').onchange=(e)=>{const can=subjectCanHaveTests(e.target.value);const card=document.getElementById('eaTestsCard');card.style.display=can?'':'none';if(!can){tgl.checked=false;card.classList.remove('on');document.getElementById('eaTestFields').classList.add('hidden');}};
+  document.getElementById('eaSubject').onchange=(e)=>{const can=subjectCanHaveTests(e.target.value);const card=document.getElementById('eaTestsCard');card.classList.toggle('hidden',!can);if(!can){tgl.checked=false;card.classList.remove('on');document.getElementById('eaTestFields').classList.add('hidden');}};
   document.getElementById('eaSave').onclick=()=>{
     const s=startTp.get();const e=endTp.get();
     if(s==null||e==null||e<=s){toast('ساعت‌ها معتبر نیستند');return;}
@@ -332,9 +647,14 @@ function openEditActivityModal(a,onDone,draft){
     a.topic=document.getElementById('eaTopic').value.trim();
     a.startMin=s;a.endMin=e;a.minutes=e-s;
     if(subjectCanHaveTests(a.subject)&&tgl.checked){a.tests={correct:+document.getElementById('eaCorrect').value||0,wrong:+document.getElementById('eaWrong').value||0,blank:+document.getElementById('eaBlank').value||0};}else a.tests=null;
+    if(isNew){
+      state.activities.push(a);
+      actSubject=a.subject;
+    }
     save();closeModal();if(onDone)onDone();if(typeof renderWeeklyReport==='function') renderWeeklyReport();toast('ذخیره شد');
   };
-  document.getElementById('eaDel').onclick=()=>{state.activities=state.activities.filter(x=>x.id!==a.id);save();closeModal();if(onDone)onDone();if(typeof renderWeeklyReport==='function') renderWeeklyReport();toast('حذف شد');};
+  const deleteBtn=document.getElementById('eaDel');
+  if(deleteBtn) deleteBtn.onclick=()=>{state.activities=state.activities.filter(x=>x.id!==a.id);save();closeModal();if(onDone)onDone();if(typeof renderWeeklyReport==='function') renderWeeklyReport();toast('حذف شد');};
   const convBtn=document.getElementById('eaConvertToSession');
   if(convBtn)convBtn.onclick=()=>{
     if(!confirm('این فعالیت به تایم‌بلاک تبدیل شود؟'))return;
@@ -357,7 +677,8 @@ function openActivityInfo(id){const a=state.activities.find(x=>x.id===id);if(!a)
 /* ============================================================
    SLEEP
    ============================================================ */
-document.getElementById('openSleepBtn').onclick=()=>openSleepModal();
+const _openSleepBtn=document.getElementById('openSleepBtn');
+if(_openSleepBtn)_openSleepBtn.onclick=()=>openSleepModal();
 let sleepSelectedJDN=TODAY_JDN;
 
 function sleepDateLabel(key){const j=parseKey(key);return`${fa(j.jd)} ${MONTHS[j.jm-1]} ${fa(j.jy)}`;}
@@ -598,7 +919,8 @@ function renderSleepEntryList(){
 function openSleepInfo(id){const s=state.sleeps.find(x=>x.id===id);if(!s)return;openSleepModal(jdnFromKey(s.endDate||s.date),s.id);}
 
 /* ============ PHONE ============ */
-document.getElementById('openPhoneBtn').onclick=()=>openPhoneModal();
+const _openPhoneBtn=document.getElementById('openPhoneBtn');
+if(_openPhoneBtn)_openPhoneBtn.onclick=()=>openPhoneModal();
 let phoneSelectedJDN=TODAY_JDN;
 function openPhoneModal(initialJdn){
   phoneSelectedJDN=initialJdn!=null?initialJdn:TODAY_JDN;
@@ -698,16 +1020,17 @@ if(_trkClearEl)_trkClearEl.onclick=()=>{trkCounts={correct:0,wrong:0,blank:0};sa
 /* Keyboard shortcuts only in timer tab */
 document.addEventListener('keydown',(e)=>{
   const activityView=document.getElementById('view-activity');
-  const timerPane=document.getElementById('activityTimerPane');
-  if(!activityView||!timerPane)return;
+  const focusMode=document.getElementById('focusMode');
+  if(!activityView||!focusMode)return;
   if(!activityView.classList.contains('active'))return;
-  if(timerPane.classList.contains('hidden'))return;
+  if(!focusMode.classList.contains('open'))return;
   const examOverlay=document.getElementById('examOverlay');
   if(examOverlay&&examOverlay.style.display==='block')return;
   if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
   const t=e.target;
   if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'))return;
   if(document.getElementById('modalBackdrop').classList.contains('show'))return;
+  if(e.key==='Escape'){ closeFocusMode(); return; }
   const map={KeyQ:['correct',1],KeyA:['correct',-1],KeyW:['wrong',1],KeyS:['wrong',-1],KeyE:['blank',1],KeyD:['blank',-1]};
   const hit=map[e.code];if(!hit)return;
   e.preventDefault();adjustTrack(hit[0],hit[1]);

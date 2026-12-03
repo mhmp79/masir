@@ -11,7 +11,7 @@ public class ExamTrendWidgetProvider extends MasirWidgetProvider {
     @Override protected void bind(Context c, RemoteViews v, JSONObject d, int[] ids) {
         JSONObject exams = WidgetData.object(d, "exams");
         JSONArray points = WidgetData.array(exams, "points");
-        boolean empty = WidgetData.num(exams, "enabled", 0) != 1 || points.length() == 0;
+        boolean empty = !WidgetData.bool(exams, "enabled", false) || points.length() == 0;
         v.setTextViewText(R.id.widget_empty, empty ? "هنوز تراز آزمونی ثبت نشده" : "");
         int start = Math.max(0, points.length() - 5);
         for (int i = 0; i < 5; i++) {

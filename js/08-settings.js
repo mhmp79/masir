@@ -885,6 +885,7 @@ function renderSettingsPanel(){
   if(exBody)exBody.classList.toggle('hidden',!state.settings.examsEnabled);
   const durEl=document.getElementById('setExamDuration');if(durEl)durEl.value=state.settings.examDuration||3;
   const nameEl=document.getElementById('setExamName');if(nameEl)nameEl.value=state.settings.examName||'آزمایشی';
+  const providerEl=document.getElementById('setExamProvider');if(providerEl)providerEl.value=state.settings.examProvider==='ghalamchi'?'ghalamchi':'maz';
   const finalEleventhCard=document.getElementById('finalEleventhSetting');
   const finalEleventhToggle=document.getElementById('includeEleventhFinalToggle');
   const supportsFinalEleventh=['تجربی','ریاضی'].includes(state.profile.field)&&state.profile.grade==='دوازدهم';
@@ -921,6 +922,8 @@ if(_examDurationEl) _examDurationEl.onchange=(ev)=>{state.settings.examDuration=
 
 const _examNameEl = document.getElementById('setExamName');
 if(_examNameEl) _examNameEl.onchange=(ev)=>{state.settings.examName=ev.target.value.trim()||'آزمایشی';save();};
+const _examProviderEl=document.getElementById('setExamProvider');
+if(_examProviderEl)_examProviderEl.onchange=ev=>{state.settings.examProvider=ev.target.value==='ghalamchi'?'ghalamchi':'maz';save();};
 
 /* ============ OPEN OVERLAY ============ */
 let settingsActiveNavBeforeOpen=null;

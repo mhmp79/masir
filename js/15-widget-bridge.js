@@ -53,7 +53,7 @@
 
   function enable() {
     if (!isTwa()) return false;
-    if (!lastSnapshot && typeof window.collectDashboardSnapshot === 'function') {
+    if (typeof window.collectDashboardSnapshot === 'function') {
       lastSnapshot = window.collectDashboardSnapshot();
     }
     return push(lastSnapshot || { v: 1, app: 'مسیر' });

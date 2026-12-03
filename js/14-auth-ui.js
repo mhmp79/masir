@@ -171,7 +171,7 @@
             <div class="auth-hero-kicker">مسیر</div>
           </div>
           <div class="auth-hero-copy">
-            <h2>هر قدمی که برمیداری، حساب میشود</h2>
+            <h2>این مسیریه که تا آخرش باهاتم.</h2>
             <p>برنامه، فعالیتها و آزمونهایت را در یک فضای منظم و شخصی دنبال کن.</p>
           </div>
           <div class="auth-hero-features">

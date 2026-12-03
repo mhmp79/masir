@@ -14,18 +14,36 @@ function defaultTimerState(){
     startedAt: null,
     accumulated: 0,
     pomWork: 25, pomBreak: 5, pomReps: 4,
-    pomPhase: 'work', pomCurrentRep: 1,
-    flowStudy: 60, flowBreak: 10,
-    flowPhase: 'study',
-    flowBreakDuration: 0,
-    flowStudyMs: 0
+    pomPhase: 'work', pomCurrentRep: 1
   };
+}
+function normalizeTimerState(value){
+  const normalized=Object.assign(defaultTimerState(),value||{});
+  if(normalized.mode==='flow'){
+    const inStudy=normalized.flowPhase!=='break';
+    let studyMs=Math.max(0,+normalized.flowStudyMs||0);
+    if(inStudy){
+      studyMs+=Math.max(0,+normalized.accumulated||0);
+      if(normalized.isRunning&&normalized.startedAt) studyMs+=Math.max(0,Date.now()-normalized.startedAt);
+    }
+    normalized.mode='stopwatch';
+    normalized.accumulated=studyMs;
+    normalized.isRunning=!!normalized.isRunning&&inStudy;
+    normalized.startedAt=normalized.isRunning?Date.now():null;
+  }
+  if(normalized.mode!=='pomodoro') normalized.mode='stopwatch';
+  delete normalized.flowStudy;
+  delete normalized.flowBreak;
+  delete normalized.flowPhase;
+  delete normalized.flowBreakDuration;
+  delete normalized.flowStudyMs;
+  return normalized;
 }
 function loadTimerState(){
   try{
     const raw = localState.getSync(TIMER_STATE_KEY);
     if(!raw) return null;
-    return Object.assign(defaultTimerState(), JSON.parse(raw));
+    return normalizeTimerState(JSON.parse(raw));
   }catch(e){ return null; }
 }
 let timerState = loadTimerState() || defaultTimerState();
@@ -35,7 +53,7 @@ function saveTimerState(){
 }
 function applyImportedTimerState(value){
   if(!value || typeof value !== 'object') return;
-  timerState = Object.assign(defaultTimerState(), value);
+  timerState = normalizeTimerState(value);
   saveTimerState();
   try{ updateTimerDisplay(); }catch(e){}
 }
@@ -47,8 +65,7 @@ function applyHydratedTimerState(){
   if(!saved) return;
   timerState = saved;
   try{ updateTimerDisplay(); }catch(e){}
-  try{ updateFlowRatioInfo(); }catch(e){}
-  ['pomWork','pomBreak','pomReps','flowStudy','flowBreak'].forEach(key=>{
+  ['pomWork','pomBreak','pomReps'].forEach(key=>{
     const el = document.getElementById(key);
     if(el) el.value = timerState[key];
   });
@@ -67,9 +84,6 @@ function getTotalStudyMs(){
     if(timerState.pomPhase === 'work') return done + getElapsedMs();
     if(timerState.pomPhase === 'done') return timerState.pomReps * timerState.pomWork * 60000;
     return done + timerState.pomWork * 60000;
-  }
-  if(timerState.mode === 'flow'){
-    return (timerState.flowStudyMs || 0) + (timerState.flowPhase === 'study' ? getElapsedMs() : 0);
   }
   return 0;
 }
@@ -132,14 +146,6 @@ function timerTick(){
         try{ toast('وقت مطالعه — دوره ' + fa(timerState.pomCurrentRep)); }catch(e){}
         break;
       }
-    }else if(timerState.mode === 'flow' && timerState.flowPhase === 'break'){
-      if(getElapsedMs() < timerState.flowBreakDuration) break;
-      timerState.flowPhase = 'study';
-      timerState.accumulated = 0;
-      timerState.startedAt = now;
-      saveTimerState(); timerBeep();
-      try{ toast('استراحت تمام شد'); }catch(e){}
-      break;
     }else{ break; }
   }
   if(timerState.isRunning && safety >= 40){
@@ -208,33 +214,6 @@ function updateTimerDisplay(){
     return;
   }
 
-  if(timerState.mode === 'flow'){
-    const el = getElapsedMs();
-    if(timerState.flowPhase === 'study'){
-      disp.textContent = fmtHMS(el);
-      disp.className = 'timer-display work';
-      const earned = Math.floor((el / 60000) * (timerState.flowBreak / timerState.flowStudy));
-      phaseEl.textContent = `مطالعه — استراحت کسب‌شده: ${fa(earned)} دقیقه`;
-      wrap.classList.add('hidden');
-      if(phaseBtn){
-        if(timerState.isRunning && earned >= 1){ phaseBtn.classList.remove('hidden'); phaseBtn.textContent = 'شروع استراحت'; }
-        else phaseBtn.classList.add('hidden');
-      }
-    }else{
-      const rem = Math.max(0, timerState.flowBreakDuration - el);
-      disp.textContent = fmtHMS(rem);
-      disp.className = 'timer-display break';
-      phaseEl.textContent = 'استراحت';
-      const pct = Math.min(100, (el / timerState.flowBreakDuration) * 100);
-      fill.style.width = pct + '%';
-      fill.style.background = 'linear-gradient(90deg,#10b981,#34d399)';
-      meta.textContent = `${fmtHMS(el)} / ${fmtHMS(timerState.flowBreakDuration)}`;
-      wrap.classList.remove('hidden');
-      if(phaseBtn){ phaseBtn.classList.remove('hidden'); phaseBtn.textContent = 'بازگشت به مطالعه'; }
-    }
-    if(toggleBtn) toggleBtn.textContent = timerState.isRunning ? 'توقف' : (el > 0 ? 'ادامه' : 'شروع');
-    updateUnifiedSaveState();
-  }
 }
 
 function updateUnifiedSaveState(){
@@ -279,8 +258,7 @@ function timerToggle(){
 function timerReset(silent){
   const keep = {
     mode: timerState.mode,
-    pomWork: timerState.pomWork, pomBreak: timerState.pomBreak, pomReps: timerState.pomReps,
-    flowStudy: timerState.flowStudy, flowBreak: timerState.flowBreak
+    pomWork: timerState.pomWork, pomBreak: timerState.pomBreak, pomReps: timerState.pomReps
   };
   timerState = Object.assign(defaultTimerState(), keep);
   saveTimerState();
@@ -299,33 +277,6 @@ function timerSkipPhase(){
     timerState.startedAt = Date.now();
     timerTick();
   }
-}
-
-function flowStartBreak(){
-  const el = getElapsedMs();
-  if(el < 60000){ try{ toast('حداقل یک دقیقه مطالعه لازم است'); }catch(e){} return; }
-  timerState.flowStudyMs = (timerState.flowStudyMs || 0) + el;
-  const earnedMs = el * (timerState.flowBreak / timerState.flowStudy);
-  timerState.flowBreakDuration = Math.min(
-    timerState.flowBreak * 60000,
-    Math.max(60000, earnedMs)
-  );
-  timerState.flowPhase = 'break';
-  timerState.accumulated = 0;
-  timerState.startedAt = Date.now();
-  timerState.isRunning = true;
-  saveTimerState();
-  timerBeep();
-  updateTimerDisplay();
-}
-
-function flowBackToStudy(){
-  timerState.flowPhase = 'study';
-  timerState.accumulated = 0;
-  timerState.startedAt = Date.now();
-  timerState.isRunning = true;
-  saveTimerState();
-  updateTimerDisplay();
 }
 
 /* ⭐ openUnifiedSaveModal — با تاریخ انتخابی */
@@ -351,10 +302,12 @@ function openUnifiedSaveModal(){
       allSubjects = (state && Array.isArray(state.subjects)) ? state.subjects : [];
     }
 
+    const preferredSubject = (typeof actSubject !== 'undefined' && actSubject) ? actSubject : '';
+    const preferredTopic = (typeof actLiveTopic !== 'undefined' && actLiveTopic) ? actLiveTopic : '';
     let subjOpts = '';
     try{
       subjOpts = (typeof subjectSelectOptions === 'function')
-        ? subjectSelectOptions(allSubjects)
+        ? subjectSelectOptions(allSubjects, preferredSubject, true)
         : allSubjects.map(s => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');
     }catch(e){
       subjOpts = allSubjects.map(s => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');
@@ -386,7 +339,7 @@ function openUnifiedSaveModal(){
       <select class="input" id="umSubj">${subjOpts}</select>
 
       <label class="lbl">مبحث</label>
-      <input class="input" id="umTopic" placeholder="مبحث (اختیاری)">
+      <input class="input" id="umTopic" value="${esc(preferredTopic)}" placeholder="مبحث (اختیاری)">
 
       <div class="unified-modal-section">
         <div class="unified-modal-section-title">زمان</div>
@@ -544,6 +497,9 @@ function openUnifiedSaveModal(){
           ts
         });
       });
+      if(typeof actLiveSid!=='undefined'&&actLiveSid){
+        state.sessions=state.sessions.filter(session=>session.id!==actLiveSid);
+      }
 
       timerReset(true);
 
@@ -556,7 +512,10 @@ function openUnifiedSaveModal(){
       save();
       closeModal();
       updateUnifiedSaveState();
-      try{ renderDashboard(); renderActivityList(); renderPlanCalendar(); }catch(ex){}
+      try{ if(typeof actLiveTopic!=='undefined') actLiveTopic=''; }catch(ex){}
+      try{ if(typeof actLiveSid!=='undefined') actLiveSid=null; }catch(ex){}
+      try{ if(typeof closeFocusMode==='function') closeFocusMode(); }catch(ex){}
+      try{ renderDashboard(); renderActivityList(); renderPlanCalendar(); renderTodayBoard(); }catch(ex){}
       try{ toast('✓ ثبت شد'); }catch(ex){}
     };
   }catch(err){
@@ -565,13 +524,8 @@ function openUnifiedSaveModal(){
   }
 }
 
-function updateFlowRatioInfo(){
-  const el = document.getElementById('flowRatioInfo');
-  if(!el) return;
-  el.innerHTML = `با هر <b class="text-cyan">${fa(timerState.flowStudy)} دقیقه</b> مطالعه → <b class="text-ok">${fa(timerState.flowBreak)} دقیقه</b> استراحت`;
-}
-
 function setTimerMode(mode){
+  if(mode!=='stopwatch'&&mode!=='pomodoro') return false;
   if(timerState.isRunning && mode !== timerState.mode){
     if(!confirm('تایمر در حال اجراست. با تغییر حالت ریست می‌شود. ادامه؟')) return false;
   }
@@ -579,10 +533,7 @@ function setTimerMode(mode){
   timerReset(true);
   document.querySelectorAll('[data-tmode]').forEach(b => b.classList.toggle('active', b.dataset.tmode === mode));
   const pomSet = document.getElementById('timerPomodoroSettings');
-  const flowSet = document.getElementById('timerFlowSettings');
   if(pomSet) pomSet.classList.toggle('hidden', mode !== 'pomodoro');
-  if(flowSet) flowSet.classList.toggle('hidden', mode !== 'flow');
-  updateFlowRatioInfo();
   updateTimerDisplay();
   saveTimerState();
   return true;
@@ -603,13 +554,7 @@ function bindTimerUI(){
   };
 
   const phaseBtn = document.getElementById('timerPhaseAction');
-  if(phaseBtn) phaseBtn.onclick = () => {
-    if(timerState.mode === 'pomodoro') timerSkipPhase();
-    else if(timerState.mode === 'flow'){
-      if(timerState.flowPhase === 'study') flowStartBreak();
-      else flowBackToStudy();
-    }
-  };
+  if(phaseBtn) phaseBtn.onclick = timerSkipPhase;
 
   const saveBtn = document.getElementById('unifiedSaveBtn');
   if(saveBtn) saveBtn.onclick = openUnifiedSaveModal;
@@ -633,30 +578,12 @@ function bindTimerUI(){
     if(timerState.pomReps !== v){ timerState.pomReps = v; saveTimerState(); if(!timerState.isRunning) updateTimerDisplay(); }
   };
 
-  const flowStudyEl = document.getElementById('flowStudy');
-  const flowBreakEl = document.getElementById('flowBreak');
-  if(flowStudyEl) flowStudyEl.onchange = () => {
-    const v = Math.max(5, Math.min(180, +flowStudyEl.value || 60));
-    flowStudyEl.value = v;
-    if(timerState.flowStudy !== v){ timerState.flowStudy = v; saveTimerState(); updateFlowRatioInfo(); if(!timerState.isRunning) updateTimerDisplay(); }
-  };
-  if(flowBreakEl) flowBreakEl.onchange = () => {
-    const v = Math.max(1, Math.min(60, +flowBreakEl.value || 10));
-    flowBreakEl.value = v;
-    if(timerState.flowBreak !== v){ timerState.flowBreak = v; saveTimerState(); updateFlowRatioInfo(); if(!timerState.isRunning) updateTimerDisplay(); }
-  };
-
   document.querySelectorAll('[data-tmode]').forEach(b => b.classList.toggle('active', b.dataset.tmode === timerState.mode));
   if(pomWorkEl) pomWorkEl.value = timerState.pomWork;
   if(pomBreakEl) pomBreakEl.value = timerState.pomBreak;
   if(pomRepsEl) pomRepsEl.value = timerState.pomReps;
-  if(flowStudyEl) flowStudyEl.value = timerState.flowStudy;
-  if(flowBreakEl) flowBreakEl.value = timerState.flowBreak;
   const pomSet = document.getElementById('timerPomodoroSettings');
-  const flowSet = document.getElementById('timerFlowSettings');
   if(pomSet) pomSet.classList.toggle('hidden', timerState.mode !== 'pomodoro');
-  if(flowSet) flowSet.classList.toggle('hidden', timerState.mode !== 'flow');
-  updateFlowRatioInfo();
   updateTimerDisplay();
   updateUnifiedSaveState();
 }

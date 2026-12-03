@@ -130,6 +130,7 @@ function renderExamDashChart(){
 function dashboardRoadmapData(){
   const daysLeft=Math.max(0,konkurJdn()-TODAY_JDN);
   const exams=state.exams
+    .filter(e=>e.kind!=='topical')
     .map(e=>({id:e.id,name:String(e.name||'آزمون'),jdn:jdnFromKey(e.date)}))
     .filter(e=>e.jdn>=TODAY_JDN)
     .sort((a,b)=>a.jdn-b.jdn)
@@ -501,7 +502,17 @@ function updateReportView(){
 }
 
 /* ============ HELPERS ============ */
-function rr(ctx,x,y,w,h,r){r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function rr(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return;
+  r=Math.max(0,Math.min(Number.isFinite(r)?r:0,w/2,h/2));
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
 
 function drawSectionDivider(x,W,pad,y){
   const lineY=y-14;

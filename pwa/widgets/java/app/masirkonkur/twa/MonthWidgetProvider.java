@@ -16,7 +16,7 @@ public class MonthWidgetProvider extends MasirWidgetProvider {
         v.setTextViewText(R.id.widget_title, WidgetData.str(month, "title", "هیت\u200cمپ ماهانه"));
         v.setTextViewText(R.id.widget_total, WidgetData.hours(WidgetData.dbl(month, "totalHours", 0)) + " ساعت");
         v.setTextViewText(R.id.widget_active, WidgetData.num(month, "activeDays", 0) + " روز فعال");
-        for (int i = 0; i < 35; i++) {
+        for (int i = 0; i < 42; i++) {
             int id = c.getResources().getIdentifier("cell" + i, "id", c.getPackageName());
             if (id == 0) continue;
             int index = i - offset;

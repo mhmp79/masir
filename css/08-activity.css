@@ -299,7 +299,7 @@
 #activityTimerPane .trk-summary b { font-size: 18px; font-weight: 800; }
 #activityTimerPane #trkPct.negative { color: #fda4af; }
 #activityTimerPane #trkPct.positive { color: #6ee7b7; }
-#activityTimerPane .trk-coef-row { display: flex; gap: 8px; align-items: stretch; }
+#activityTimerPane .trk-coef-row { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
 #activityTimerPane .trk-fixed-coef {
   flex: 1; min-width: 0;
   display: flex; align-items: center;
@@ -310,13 +310,15 @@
   padding: 8px 12px;
 }
 #activityTimerPane .trk-clear-sm {
-  flex: 0 0 44px; width: 44px; min-height: 42px;
-  border-radius: 11px;
-  border: 1px solid rgba(244,63,94,.35);
-  background: rgba(244,63,94,.12); color: #ff8ba3;
-  font-family: inherit; font-size: 17px; cursor: pointer;
-  display: grid; place-items: center; padding: 0; line-height: 1;
+  flex: 0 0 auto; width: auto; min-height: 32px; padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255,255,255,.1);
+  background: rgba(255,255,255,.045); color: #aab3cc;
+  font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  line-height: 1;
 }
+#activityTimerPane .trk-clear-sm:hover { border-color: rgba(244,63,94,.3); background: rgba(244,63,94,.08); color: #ff9aaf; }
 #activityTimerPane .trk-clear-sm:active { transform: scale(.92); }
 #activityTimerPane .unified-save-wrap { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
 #activityTimerPane .unified-save-btn { padding: 14px; font-size: 14px; font-weight: 800; letter-spacing: .2px; }
@@ -389,7 +391,7 @@
   #activityTimerPane .trk-summary b { font-size: 15px; }
   #activityTimerPane .trk-coef-row { gap: 4px; }
   #activityTimerPane .trk-fixed-coef { font-size: 11px; padding: 6px 8px; }
-  #activityTimerPane .trk-clear-sm { flex: 0 0 38px; width: 38px; min-height: 36px; font-size: 15px; }
+  #activityTimerPane .trk-clear-sm { flex-basis: auto; width: auto; min-height: 30px; padding-inline: 8px; font-size: 10px; }
   #activityTimerPane .tools-divider { margin: 10px 0; }
   #activityTimerPane .section-label { font-size: 11.5px; margin-bottom: 6px; }
   #activityTimerPane .unified-save-btn { padding: 11px; font-size: 12.5px; }

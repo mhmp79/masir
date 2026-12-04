@@ -374,7 +374,12 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
 }
 
 /* ============ SHEET GRID ============ */
-.sheet-grid { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 6px; }
+.sheet-grid {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 8px;
+  max-height: 60vh; max-height: min(60vh, 640px);
+  overflow: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; scrollbar-gutter: stable;
+}
 .sg-col {
   flex: 1 1 150px; min-width: 150px;
   display: flex; flex-direction: column; gap: 2px;
@@ -396,6 +401,11 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
 .ist-row[data-status="wrong"] { background: rgba(244,63,94,.13); }
 .ist-row[data-status="blank"] { background: rgba(139,148,173,.22); }
 .ist-row[data-status="pending"] { background: rgba(255,255,255,.03); }
+.ist-row[data-status="excluded"] {
+  opacity: .62;
+  background: rgba(139,148,173,.08);
+  border: 1px dashed rgba(139,148,173,.32);
+}
 .ist-row.cursor {
   box-shadow: 0 0 0 2px #eab308 inset;
   background: rgba(234,179,8,.10);
@@ -411,6 +421,8 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
 .ist-b.on-c { background: #10b981; border-color: #10b981; color: #fff; }
 .ist-b.on-w { background: #f43f5e; border-color: #f43f5e; color: #fff; }
 .ist-b.on-n { background: #8b94ad; border-color: #8b94ad; color: #fff; }
+.ist-b.ist-exclude { color: #eab308; border-color: rgba(234,179,8,.3); }
+.ist-b.ist-exclude.on-x { background: #51416f; border-color: #c4b5fd; color: #fff; }
 .bulk-btn {
   width: 100%; padding: 9px; margin-bottom: 8px;
   border-radius: 9px;
@@ -431,6 +443,20 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
   border-radius: 7px; font-size: 10px; align-items: center; flex-wrap: wrap;
 }
 .fast-summary b { font-weight: 800; color: #fff; }
+.exam-optional-hint {
+  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center;
+  padding: 7px 9px; margin: 0 0 7px;
+  border: 1px solid rgba(234,179,8,.2); border-radius: 9px;
+  background: rgba(234,179,8,.06); color: #d7bd73;
+  font-size: 10px; line-height: 1.7;
+}
+.exam-optional-hint span { color: #9da8c1; }
+.exam-excluded-count { color: #eac45a; }
+.snum { position: relative; overflow: visible; }
+.q-ghost-mark {
+  position: absolute; top: -5px; right: -5px;
+  font-size: 8px; line-height: 1; filter: grayscale(.25);
+}
 
 /* ============ NOTE ITEMS ============ */
 .note-subject-picker {
@@ -521,6 +547,7 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
 .note-status.wrong { background: rgba(244,63,94,.16); color: #fda4af; }
 .note-status.blank { background: rgba(139,148,173,.20); color: #cbd3e8; }
 .note-status.pending { background: rgba(139,148,173,.10); color: #8b94ad; border: 1px dashed rgba(139,148,173,.3); }
+.note-status.excluded { background: rgba(234,179,8,.12); color: #eac45a; }
 .note-status.correct { background: rgba(16,185,129,.16); color: #6ee7b7; }
 .note-topic {
   flex: 1; font-size: 9.5px; color: #8b94ad;

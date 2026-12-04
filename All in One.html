@@ -6,6 +6,13 @@
 <title>مسیر</title>
 <meta name="theme-color" content="#000000">
 <meta name="application-name" content="مسیر">
+<script>
+try {
+  if (localStorage.getItem('masir-theme') === 'light') document.documentElement.dataset.theme = 'light';
+} catch (error) {
+  console.warn('[theme] Could not restore the saved theme:', error);
+}
+</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
@@ -13,6 +20,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="مسیر">
+
 
 
 
@@ -3869,7 +3877,12 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
 }
 
 /* ============ SHEET GRID ============ */
-.sheet-grid { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 6px; }
+.sheet-grid {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 8px;
+  max-height: 60vh; max-height: min(60vh, 640px);
+  overflow: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; scrollbar-gutter: stable;
+}
 .sg-col {
   flex: 1 1 150px; min-width: 150px;
   display: flex; flex-direction: column; gap: 2px;
@@ -3891,6 +3904,11 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
 .ist-row[data-status="wrong"] { background: rgba(244,63,94,.13); }
 .ist-row[data-status="blank"] { background: rgba(139,148,173,.22); }
 .ist-row[data-status="pending"] { background: rgba(255,255,255,.03); }
+.ist-row[data-status="excluded"] {
+  opacity: .62;
+  background: rgba(139,148,173,.08);
+  border: 1px dashed rgba(139,148,173,.32);
+}
 .ist-row.cursor {
   box-shadow: 0 0 0 2px #eab308 inset;
   background: rgba(234,179,8,.10);
@@ -3906,6 +3924,8 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
 .ist-b.on-c { background: #10b981; border-color: #10b981; color: #fff; }
 .ist-b.on-w { background: #f43f5e; border-color: #f43f5e; color: #fff; }
 .ist-b.on-n { background: #8b94ad; border-color: #8b94ad; color: #fff; }
+.ist-b.ist-exclude { color: #eab308; border-color: rgba(234,179,8,.3); }
+.ist-b.ist-exclude.on-x { background: #51416f; border-color: #c4b5fd; color: #fff; }
 .bulk-btn {
   width: 100%; padding: 9px; margin-bottom: 8px;
   border-radius: 9px;
@@ -3926,6 +3946,20 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
   border-radius: 7px; font-size: 10px; align-items: center; flex-wrap: wrap;
 }
 .fast-summary b { font-weight: 800; color: #fff; }
+.exam-optional-hint {
+  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center;
+  padding: 7px 9px; margin: 0 0 7px;
+  border: 1px solid rgba(234,179,8,.2); border-radius: 9px;
+  background: rgba(234,179,8,.06); color: #d7bd73;
+  font-size: 10px; line-height: 1.7;
+}
+.exam-optional-hint span { color: #9da8c1; }
+.exam-excluded-count { color: #eac45a; }
+.snum { position: relative; overflow: visible; }
+.q-ghost-mark {
+  position: absolute; top: -5px; right: -5px;
+  font-size: 8px; line-height: 1; filter: grayscale(.25);
+}
 
 /* ============ NOTE ITEMS ============ */
 .note-subject-picker {
@@ -4016,6 +4050,7 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
 .note-status.wrong { background: rgba(244,63,94,.16); color: #fda4af; }
 .note-status.blank { background: rgba(139,148,173,.20); color: #cbd3e8; }
 .note-status.pending { background: rgba(139,148,173,.10); color: #8b94ad; border: 1px dashed rgba(139,148,173,.3); }
+.note-status.excluded { background: rgba(234,179,8,.12); color: #eac45a; }
 .note-status.correct { background: rgba(16,185,129,.16); color: #6ee7b7; }
 .note-topic {
   flex: 1; font-size: 9.5px; color: #8b94ad;
@@ -9075,6 +9110,531 @@ body.focus-open { overflow: hidden; }
   #focusMode .trk-summary{padding:4px}
 }
 
+
+/* ===== css/20-theme.css ===== */
+/* ============================================================
+   LIGHT THEME — dark remains the default when no theme is selected
+   ============================================================ */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --card: #f6f4ff;
+  --stroke: #d9d4f0;
+  --txt: #292844;
+  --muted: #686783;
+  --acc: #6848d8;
+  --acc2: #087f9d;
+  --r: 18px;
+}
+
+:root[data-theme="light"] body {
+  color: #292844;
+  background: #e9eaf5;
+}
+:root[data-theme="light"] body::before {
+  background:
+    radial-gradient(900px 620px at 88% -8%, rgba(124,92,255,.20), transparent 62%),
+    radial-gradient(760px 520px at 6% 108%, rgba(34,160,190,.14), transparent 62%);
+}
+:root[data-theme="light"] body::after {
+  background-image: radial-gradient(rgba(91,74,157,.12) 1px, transparent 1px);
+  opacity: .3;
+}
+:root[data-theme="light"] #storageLoading {
+  background: #e9eaf5;
+  color: #34415b;
+}
+:root[data-theme="light"] * {
+  scrollbar-color: rgba(104,72,232,.4) rgba(35,52,80,.06);
+}
+:root[data-theme="light"] ::-webkit-scrollbar-track { background: rgba(35,52,80,.05); }
+
+:root[data-theme="light"] .card,
+:root[data-theme="light"] .settings-link,
+:root[data-theme="light"] .act-panel,
+:root[data-theme="light"] .activity-recent-card {
+  color: var(--txt);
+  background-color: #f1eff9;
+  border-color: var(--stroke);
+  box-shadow: 0 10px 28px -22px rgba(49,39,103,.32);
+}
+:root[data-theme="light"] .hero,
+:root[data-theme="light"] .act-board-hero,
+:root[data-theme="light"] .profile-card {
+  background: linear-gradient(135deg, #eee9ff 0%, #f5f4fc 58%, #e8f6f8 100%);
+  border-color: #d2c9f2;
+}
+:root[data-theme="light"] .topbar,
+:root[data-theme="light"] .nav {
+  color: var(--txt);
+  background: rgba(241,238,250,.96);
+  border-color: #d9d4f0;
+  box-shadow: 0 10px 30px -20px rgba(49,39,103,.34);
+}
+:root[data-theme="light"] .wr-overlay {
+  background: radial-gradient(900px 620px at 88% -8%, rgba(124,92,255,.16), transparent 62%), #e9eaf5;
+}
+:root[data-theme="light"] .wr-top {
+  background: rgba(233,234,245,.96);
+}
+:root[data-theme="light"] #settingsOverlay,
+:root[data-theme="light"] #examCompareOverlay {
+  background: transparent;
+}
+:root[data-theme="light"] #settingsOverlay .wr-top,
+:root[data-theme="light"] #gaOverlay .wr-top {
+  border-color: #d9d4f0;
+  box-shadow: 0 12px 30px -26px rgba(49,39,103,.32);
+}
+:root[data-theme="light"] .modal {
+  color: var(--txt);
+  background: linear-gradient(160deg,#f4f1fc,#e9eaf5);
+  border-color: #d9d4f0;
+}
+:root[data-theme="light"] .modal-backdrop { background: rgba(25,34,53,.42); }
+
+:root[data-theme="light"] .nav-btn { color: #68758d; }
+:root[data-theme="light"] .nav-btn.active {
+  color: #5538d0;
+  background: #eeeaff;
+  border-color: #dcd5ff;
+  box-shadow: none;
+}
+:root[data-theme="light"] .brand-title,
+:root[data-theme="light"] .card-title,
+:root[data-theme="light"] .page-title,
+:root[data-theme="light"] .wr-title,
+:root[data-theme="light"] .set-link-copy b,
+:root[data-theme="light"] .settings-page-head .page-title,
+:root[data-theme="light"] .profile-display-name,
+:root[data-theme="light"] .account-profile-name,
+:root[data-theme="light"] .abh-title,
+:root[data-theme="light"] .act-sec-head,
+:root[data-theme="light"] .act-tl-row .atl-subj,
+:root[data-theme="light"] .exam-title,
+:root[data-theme="light"] .plan-title,
+:root[data-theme="light"] .ov-title {
+  color: #202b43;
+}
+:root[data-theme="light"] .muted,
+:root[data-theme="light"] .wr-sub,
+:root[data-theme="light"] .set-link-copy small,
+:root[data-theme="light"] .set-link-arrow,
+:root[data-theme="light"] .settings-version,
+:root[data-theme="light"] .profile-summary-meta,
+:root[data-theme="light"] .atl-topic,
+:root[data-theme="light"] .act-sec-head .muted {
+  color: #68758d;
+}
+:root[data-theme="light"] .settings-link .set-link-main,
+:root[data-theme="light"] .settings-link .set-link-copy,
+:root[data-theme="light"] #settingsBody,
+:root[data-theme="light"] .settings-page {
+  color: var(--txt);
+}
+
+:root[data-theme="light"] .input,
+:root[data-theme="light"] select,
+:root[data-theme="light"] input[type="number"],
+:root[data-theme="light"] input[type="text"],
+:root[data-theme="light"] input[type="time"],
+:root[data-theme="light"] input[type="date"],
+:root[data-theme="light"] textarea,
+:root[data-theme="light"] .subj-name,
+:root[data-theme="light"] .profile-field .input,
+:root[data-theme="light"] .aglr-input .input {
+  color: #292844;
+  background-color: #eeedf7;
+  border-color: #d4d0e7;
+}
+:root[data-theme="light"] input::placeholder,
+:root[data-theme="light"] textarea::placeholder,
+:root[data-theme="light"] .profile-field .input::placeholder {
+  color: #8490a6;
+}
+:root[data-theme="light"] select option,
+:root[data-theme="light"] select optgroup {
+  color: #292844;
+  background: #f7f6fc;
+}
+:root[data-theme="light"] input[type="time"],
+:root[data-theme="light"] input[type="date"] { color-scheme: light; }
+:root[data-theme="light"] .time-pair,
+:root[data-theme="light"] .toggle-card,
+:root[data-theme="light"] .seg,
+:root[data-theme="light"] .pie-tab,
+:root[data-theme="light"] .set-page-back,
+:root[data-theme="light"] .icon-btn {
+  color: var(--txt);
+  background-color: #eeedf7;
+  border-color: #d9d4f0;
+}
+:root[data-theme="light"] .seg-btn { color: #68758d; }
+:root[data-theme="light"] .seg-btn.active {
+  color: #4f37bf;
+  background: #e9e5ff;
+}
+:root[data-theme="light"] .btn:not(.primary):not(.danger):not(.exam):not(.gold):not(.phone-save):not(.backup-btn):not(.btn-add),
+:root[data-theme="light"] .file-btn,
+:root[data-theme="light"] .mini-btn:not(.exam):not(.danger):not(.danger-strong):not(.exam-on) {
+  color: #34415b;
+  background-color: #eeedf7;
+  border-color: #d9d4f0;
+}
+:root[data-theme="light"] .btn.session-convert { color: #5538d0; }
+:root[data-theme="light"] .btn.plan-convert { color: #087c62; }
+:root[data-theme="light"] .btn.indigo { color: #4b50b8; }
+:root[data-theme="light"] .btn.cyan,
+:root[data-theme="light"] .btn.cyan-soft { color: #087f98; }
+:root[data-theme="light"] .profile-link-btn { color: #5538d0; }
+
+:root[data-theme="light"] .countdown,
+:root[data-theme="light"] .stat,
+:root[data-theme="light"] .donut::after,
+:root[data-theme="light"] .pie-donut::after,
+:root[data-theme="light"] .wk-h,
+:root[data-theme="light"] .wk-c,
+:root[data-theme="light"] .wk-t,
+:root[data-theme="light"] .act-tl-row,
+:root[data-theme="light"] .act-subj-tile,
+:root[data-theme="light"] .act-timeline-group,
+:root[data-theme="light"] .act-subjects-panel {
+  color: var(--txt);
+  background-color: #eeedf7;
+  border-color: #d9d4f0;
+}
+:root[data-theme="light"] .donut-info,
+:root[data-theme="light"] .pl-name,
+:root[data-theme="light"] .ei-title,
+:root[data-theme="light"] .ei-row,
+:root[data-theme="light"] .ei-row b,
+:root[data-theme="light"] .wk-h b,
+:root[data-theme="light"] .wk-t b,
+:root[data-theme="light"] .wk-c b {
+  color: #34415b;
+}
+:root[data-theme="light"] .week-badge,
+:root[data-theme="light"] .btn.cyan,
+:root[data-theme="light"] .btn.cyan-soft,
+:root[data-theme="light"] .subj-type-label.gen,
+:root[data-theme="light"] .profile-sync-state,
+:root[data-theme="light"] .sync-mini-btn {
+  color: #087f98;
+}
+:root[data-theme="light"] .cd-num {
+  background: linear-gradient(135deg,#5538d0,#087f98);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+:root[data-theme="light"] .donut-info b,
+:root[data-theme="light"] .ei-chip b {
+  color: #202b43;
+}
+:root[data-theme="light"] .ei-chip {
+  color: #5538d0;
+  background: rgba(104,72,232,.08);
+  border-color: rgba(104,72,232,.20);
+}
+:root[data-theme="light"] .wk-row.wk-sum .wk-n,
+:root[data-theme="light"] .wk-h.today,
+:root[data-theme="light"] .act-tl-row.live .atl-subj {
+  color: #5538d0;
+}
+:root[data-theme="light"] .aglr-label,
+:root[data-theme="light"] .profile-link-btn {
+  color: #5538d0;
+}
+:root[data-theme="light"] .mini-btn:not(.exam):not(.danger):not(.danger-strong):not(.exam-on) {
+  color: #5538d0;
+}
+:root[data-theme="light"] .act-tl-row .atl-time,
+:root[data-theme="light"] .act-tl-row .atl-topic,
+:root[data-theme="light"] .act-subj-tile small,
+:root[data-theme="light"] .wk-tests,
+:root[data-theme="light"] .cwr-label {
+  color: #68758d;
+}
+:root[data-theme="light"] .wk-h.today { color: #5538d0; background: #e9e5ff; }
+:root[data-theme="light"] .wk-row.wk-sum .wk-c { background: #eeeaff; }
+:root[data-theme="light"] .wk-t { background: #eeeaff; }
+:root[data-theme="light"] .ei-track,
+:root[data-theme="light"] .progress { background: #e4e9f2; }
+:root[data-theme="light"] .profile-summary-meta { color: #68758d; }
+:root[data-theme="light"] .subj-row { border-color: #e5eaf2; }
+:root[data-theme="light"] .subj-order-handle { color: #68758d; background: #f0f3f9; border-color: #dce4f0; }
+:root[data-theme="light"] .subject-group-label,
+:root[data-theme="light"] .aglr-unit { color: #68758d; }
+
+.theme-settings-card { padding: 14px; }
+.theme-settings-heading { display: flex; align-items: center; gap: 10px; }
+.theme-choice-group { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; margin-top: 12px; }
+.theme-choice {
+  min-width: 0; min-height: 70px; display: grid; grid-template-columns: 38px 1fr 18px;
+  align-items: center; gap: 9px; padding: 10px;
+  border: 1px solid var(--stroke); border-radius: 14px;
+  background: rgba(255,255,255,.035); color: var(--txt);
+  font: inherit; font-size: 12px; font-weight: 800; text-align: right; cursor: pointer;
+  transition: border-color .18s, background .18s, box-shadow .18s;
+}
+.theme-choice[aria-pressed="true"] {
+  border-color: rgba(124,92,255,.66); background: rgba(124,92,255,.10);
+  box-shadow: 0 0 0 2px rgba(124,92,255,.08);
+}
+.theme-choice-preview {
+  width: 38px; height: 38px; display: flex; flex-direction: column; gap: 3px;
+  padding: 7px; border: 1px solid rgba(255,255,255,.18); border-radius: 10px;
+}
+.theme-preview-dark { background: #10172b; }
+.theme-preview-light { background: #f2f5fb; border-color: #d4ddeb; }
+.theme-choice-preview i { height: 4px; display: block; border-radius: 4px; background: #7c5cff; }
+.theme-choice-preview i:nth-child(2) { width: 70%; background: #8d98ad; }
+.theme-choice-preview i:nth-child(3) { width: 85%; background: #22d3ee; }
+.theme-choice-check { color: #6848e8; opacity: 0; }
+.theme-choice[aria-pressed="true"] .theme-choice-check { opacity: 1; }
+:root[data-theme="light"] .theme-choice {
+  color: #34415b; background: #eeedf7; border-color: #dce4f0;
+}
+:root[data-theme="light"] .theme-choice[aria-pressed="true"] {
+  color: #4f37bf; background: #f0edff; border-color: #b8aaff;
+}
+
+/* Softer nested surfaces keep the brand visible without washing out content. */
+:root[data-theme="light"] .card-title,
+:root[data-theme="light"] .act-sec-head,
+:root[data-theme="light"] .grid-header,
+:root[data-theme="light"] .tg-toolbar .gh-title {
+  color: #4e3b9b;
+}
+:root[data-theme="light"] .theme-settings-card,
+:root[data-theme="light"] .wk-shell,
+:root[data-theme="light"] .act-timeline-group,
+:root[data-theme="light"] .act-subjects-panel {
+  background-color: #ebe9f5;
+  border-color: #ddd7f0;
+}
+:root[data-theme="light"] .wk-chips > div {
+  background: linear-gradient(145deg, #ebe7fb, #eff4f8);
+  border-color: #d7d1eb;
+}
+:root[data-theme="light"] .wk-n {
+  color: #4b466d;
+}
+:root[data-theme="light"] .wk-h,
+:root[data-theme="light"] .wk-c {
+  border: 1px solid #e0ddec;
+  background: #f8f7fc;
+}
+:root[data-theme="light"] .wk-h {
+  background: #e9e6f4;
+  color: #615d7d;
+}
+:root[data-theme="light"] .wk-h b,
+:root[data-theme="light"] .wk-c b,
+:root[data-theme="light"] .wk-t b {
+  color: #302d4d;
+}
+:root[data-theme="light"] .wk-h.today {
+  color: #4d38b2;
+  background: #dcd5fa;
+  border-color: #c5b9f1;
+}
+:root[data-theme="light"] .wk-row.wk-sum .wk-c,
+:root[data-theme="light"] .wk-t {
+  background: #e7e2fa;
+  border-color: #d5ccef;
+}
+:root[data-theme="light"] .wk-row.wk-info .wk-c {
+  background: #f0eff7;
+}
+:root[data-theme="light"] .wk-tests {
+  color: #5b5880;
+}
+
+/* Today's agenda uses a clear rail, state colors, and restrained subject hues. */
+:root[data-theme="light"] .act-tl-row {
+  background: #f3f1fa;
+  border-color: #e0ddec;
+}
+:root[data-theme="light"] .act-tl-row.now {
+  background: #eeeaff;
+  border-color: #c8bdf3;
+}
+:root[data-theme="light"] .act-tl-row.live {
+  background: #e8f5f1;
+  border-color: #b4dfd0;
+}
+:root[data-theme="light"] .act-tl-row.done {
+  background: #f0f3f6;
+}
+:root[data-theme="light"] .atl-rail::before {
+  background: #c9c5d8;
+}
+:root[data-theme="light"] .atl-dot {
+  box-shadow: 0 0 0 3px rgba(104,72,216,.14);
+}
+:root[data-theme="light"] .atl-play {
+  color: #563db6;
+  background: #e9e4fb;
+  border-color: #cfc5f3;
+}
+:root[data-theme="light"] .act-empty-board {
+  border-color: #d2cde1;
+  background: #eeeaf7;
+}
+
+/* Weekly report table: tint sticky columns, headers, totals, and data cells. */
+:root[data-theme="light"] .wr-scroll {
+  border-color: #d8d3e9;
+  background: #efedf7;
+}
+:root[data-theme="light"] .wr-table th,
+:root[data-theme="light"] .wr-table td {
+  border-bottom-color: #e2dfed;
+}
+:root[data-theme="light"] .wr-table thead th {
+  background: #e9e6f4;
+  color: #565371;
+}
+:root[data-theme="light"] .wr-table .subj-col {
+  color: #383451;
+  background: #eeebf7;
+}
+:root[data-theme="light"] .wr-table .total-col {
+  background: #e7f2f5;
+  color: #285d6e;
+}
+:root[data-theme="light"] .wr-table .day-cell {
+  color: #393750;
+}
+:root[data-theme="light"] .wr-table .day-cell.empty {
+  color: #85829a;
+}
+:root[data-theme="light"] .wr-table .text-dim {
+  color: #68657d;
+}
+:root[data-theme="light"] .wr-table .text-indigo,
+:root[data-theme="light"] .wr-table .sleep-entry {
+  color: #5142a0;
+}
+:root[data-theme="light"] .wr-table .text-red,
+:root[data-theme="light"] .wr-table .phone-time {
+  color: #b24b61;
+}
+:root[data-theme="light"] .info-row td {
+  background: #eeecf8;
+  border-top-color: #d6d0ed;
+}
+:root[data-theme="light"] .info-row.phone-row td {
+  background: #f8ecef;
+  border-top-color: #efcdd4;
+}
+:root[data-theme="light"] .totals-row td {
+  background-color: #e5e0f6;
+}
+:root[data-theme="light"] .total-col.sleep {
+  background: #ebe8fa;
+  color: #5848a6;
+}
+:root[data-theme="light"] .total-col.phone {
+  background: #f8e9ed;
+  color: #a94359;
+}
+:root[data-theme="light"] .total-col.other {
+  background: #ecebf2;
+}
+:root[data-theme="light"] .meta-badge.slate {
+  color: #53536c;
+}
+
+/* Planning timelines keep their per-subject colored blocks; only the grid changes. */
+:root[data-theme="light"] .timeline {
+  background: #efedf7;
+  border-color: #d9d5e7;
+}
+:root[data-theme="light"] .tl-row {
+  border-top-color: rgba(91,78,132,.16);
+}
+:root[data-theme="light"] .tl-hour {
+  color: #5f5c79;
+  background: rgba(245,244,250,.94);
+}
+:root[data-theme="light"] .tl-quarter {
+  border-top-color: rgba(91,78,132,.14);
+}
+:root[data-theme="light"] .tl-quarter.q2 {
+  border-top-color: rgba(91,78,132,.22);
+}
+:root[data-theme="light"] .tl-block,
+:root[data-theme="light"] .tg .wv-block {
+  box-shadow: 0 5px 14px -9px rgba(33,28,61,.55);
+}
+:root[data-theme="light"] .tg {
+  background: #efedf7;
+  border-color: #d8d3e8;
+}
+:root[data-theme="light"] .tg-sticky {
+  background: linear-gradient(180deg,#e9e5f5,#e5e2f1);
+  border-bottom-color: #d3cee4;
+  box-shadow: 0 8px 14px -13px rgba(43,35,80,.42);
+}
+:root[data-theme="light"] .tg-cells > *:not(:last-child) {
+  border-left-color: rgba(91,78,132,.14);
+}
+:root[data-theme="light"] .tgd-dow,
+:root[data-theme="light"] .tgd-mon,
+:root[data-theme="light"] .tg .wv-h,
+:root[data-theme="light"] .tg .wv-h-end {
+  color: #686580;
+}
+:root[data-theme="light"] .tgd-num {
+  color: #393650;
+}
+:root[data-theme="light"] .tgd-load {
+  color: #555273;
+  background: #dcd8eb;
+}
+:root[data-theme="light"] .tg-day:hover {
+  background: rgba(104,72,216,.08);
+}
+:root[data-theme="light"] .tg-day.today .tgd-num {
+  color: #fff;
+  background: #168ba2;
+  box-shadow: 0 0 10px rgba(22,139,162,.24);
+}
+:root[data-theme="light"] .tg-day.today .tgd-dow {
+  color: #126d7d;
+}
+:root[data-theme="light"] .tg-day.sel {
+  background: #e3def8;
+}
+:root[data-theme="light"] .tg-res {
+  background: #ece8f8;
+  border-top-color: #ddd7ed;
+}
+:root[data-theme="light"] .tg-res-n b {
+  color: #5944b0;
+}
+:root[data-theme="light"] .tg-res-empty {
+  color: #77738d;
+}
+:root[data-theme="light"] .tg-res-toggle {
+  color: #625e7c;
+}
+:root[data-theme="light"] .tg-col.today {
+  background: linear-gradient(180deg,rgba(8,145,178,.075),rgba(8,145,178,.018));
+}
+:root[data-theme="light"] .tg .tg-col .cell {
+  border-top-color: rgba(91,78,132,.14);
+}
+:root[data-theme="light"] .tg.c1 .tg-col .cell,
+:root[data-theme="light"] .tg.c3 .tg-col .cell {
+  background-image: linear-gradient(to bottom,transparent calc(50% - .5px),rgba(91,78,132,.12) calc(50% - .5px),rgba(91,78,132,.12) calc(50% + .5px),transparent calc(50% + .5px));
+}
+
+@media (max-width: 360px) {
+  .theme-choice { grid-template-columns: 32px 1fr 14px; gap: 6px; padding: 8px; }
+  .theme-choice-preview { width: 32px; height: 34px; padding: 6px; }
+}
+
 </style>
 </head>
 <body>
@@ -9565,6 +10125,28 @@ body.focus-open { overflow: hidden; }
             <button type="button" class="profile-link-btn" id="editProfileBtn" title="ویرایش حساب" aria-label="ویرایش حساب">ویرایش حساب</button>
           </div>
         </div>
+
+        <section class="card theme-settings-card" aria-labelledby="themeSettingsTitle">
+          <div class="theme-settings-heading">
+            <span class="set-link-icon" aria-hidden="true">◐</span>
+            <div class="set-link-copy">
+              <b id="themeSettingsTitle">پوستهٔ برنامه</b>
+              <small>ظاهر مسیر را برای این دستگاه انتخاب کن</small>
+            </div>
+          </div>
+          <div class="theme-choice-group" role="group" aria-labelledby="themeSettingsTitle">
+            <button type="button" class="theme-choice" data-theme-choice="dark" aria-pressed="true">
+              <span class="theme-choice-preview theme-preview-dark" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span>تاریک</span>
+              <span class="theme-choice-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="theme-choice" data-theme-choice="light" aria-pressed="false">
+              <span class="theme-choice-preview theme-preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span>روشن</span>
+              <span class="theme-choice-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+        </section>
 
         <button type="button" class="card settings-link" data-go="subjects">
           <span class="set-link-icon">🎨</span>
@@ -10158,7 +10740,7 @@ if (typeof globalThis !== 'undefined') {
    نسخه ۰.۹.۴ — state.sessions جایگزین plan/reserved
    ============================================================ */
 
-const APP_VERSION = '0.9.5';
+const APP_VERSION = '0.9.7';
 if (typeof window !== 'undefined') window.APP_VERSION = APP_VERSION;
 
 /* ============ JALALI ============ */
@@ -10951,7 +11533,7 @@ function normalizeQuestion(q){
     number: +q.number || 0,
     grade: GRADES.includes(q.grade) ? q.grade : '',
     topics: Array.isArray(q.topics) ? q.topics.filter(t => typeof t === 'string') : [],
-    status: ['correct','wrong','blank','pending'].includes(q.status) ? q.status : 'pending',
+    status: ['correct','wrong','blank','pending','excluded'].includes(q.status) ? q.status : 'pending',
     errorTypes: Array.isArray(q.errorTypes) ? q.errorTypes.filter(t => typeof t === 'string') : [],
     errorDetails: (q.errorDetails && typeof q.errorDetails === 'object') ? JSON.parse(JSON.stringify(q.errorDetails)) : {},
     specialTags: Array.isArray(q.specialTags) ? q.specialTags.filter(t => typeof t === 'string') : [],
@@ -12050,8 +12632,8 @@ function getErr(id){
   return null;
 }
 function errLabel(id){const e=getErr(id);return e?e.label:id;}
-function qStatus(q){return['correct','wrong','blank','pending'].includes(q.status)?q.status:'pending';}
-const STATUS_LABEL={correct:'درست',wrong:'غلط',blank:'نزده',pending:'ثبت نشده'};
+function qStatus(q){return['correct','wrong','blank','pending','excluded'].includes(q.status)?q.status:'pending';}
+const STATUS_LABEL={correct:'درست',wrong:'غلط',blank:'نزده',pending:'ثبت نشده',excluded:'انتخاب‌نشده'};
 
 function allSubjectsForSelect(){return[...state.subjects.filter(subject=>subject.type==='specialized'||isGeneralSubjectAvailableInField(subject,state.profile.field)),{name:OTHER_SUBJECT,color:subjColor(OTHER_SUBJECT),sessions:0,type:'other'}];}
 function subjectCanHaveTests(name){if(name===OTHER_SUBJECT)return false;const s=state.subjects.find(x=>x.name===name);return s?s.type==='specialized':false;}
@@ -12406,7 +12988,7 @@ function examNeedsAttention(exam){
   const allowed=new Set(examSubjectNames(exam));
   return exam.questions.filter(q=>allowed.has(q.subject)).filter(q=>{
     const st=qStatus(q);
-    if(st==='correct'||st==='pending')return false;
+    if(st==='correct'||st==='pending'||st==='excluded')return false;
     if(q.noteHidden)return false;
     const hasTags=['topics','errorTypes','specialTags','questionTypes'].some(key=>
       Array.isArray(q[key])&&q[key].length>0);
@@ -12417,9 +12999,24 @@ function ensureContinuousNumbering(exam){
   if(!exam||!exam.questions.length)return;
   const sorted=getSortedQuestions(exam);
   if(sorted.every((question,index)=>question.number===index+1))return;
-  sorted.forEach((q,i)=>{q.number=i+1;});
-  exam.questionOrder=sorted.map(question=>question.id);
+  renumberExamQuestions(exam);
   save();
+}
+function renumberExamQuestions(exam){
+  if(!exam||!Array.isArray(exam.questions))return false;
+  const sorted=getSortedQuestions(exam);
+  let changed=false;
+  sorted.forEach((question,index)=>{
+    const number=index+1;
+    if(question.number!==number){question.number=number;changed=true;}
+  });
+  const nextOrder=sorted.map(question=>question.id);
+  if(!Array.isArray(exam.questionOrder)||exam.questionOrder.length!==nextOrder.length||
+    nextOrder.some((id,index)=>exam.questionOrder[index]!==id)){
+    exam.questionOrder=nextOrder;
+    changed=true;
+  }
+  return changed;
 }
 function getSortedQuestions(exam){
   if(!exam||!Array.isArray(exam.questions))return[];
@@ -18301,7 +18898,7 @@ let notesShowingCorrectQuestions=false;
 function isQuestionAnalyzed(question){
   if(!question)return false;
   const status=qStatus(question);
-  if(status==='pending')return false;
+  if(status==='pending'||status==='excluded')return false;
   const filled=(value)=>!!(value&&String(value).trim());
   const hasList=(value)=>Array.isArray(value)&&value.length>0;
   if(filled(question.note)||filled(question.questionText)||filled(question.answerText))return true;
@@ -18511,16 +19108,22 @@ function analysisPercent(analyzed,total){
 function examAnswerCountsBySubject(exam){
   const counts={};
   getSortedQuestions(exam).forEach(question=>{
+    const status=qStatus(question);
+    if(status==='excluded')return;
     const subject=question.subject;
     if(!counts[subject])counts[subject]={total:0,answered:0,correct:0,wrong:0,blank:0};
     const subjectCounts=counts[subject];
     subjectCounts.total++;
-    const status=qStatus(question);
     if(status==='pending')return;
     subjectCounts.answered++;
     subjectCounts[status]++;
   });
   return counts;
+}
+
+function isExamQuestionAnswered(question){
+  const status=qStatus(question);
+  return status==='correct'||status==='wrong'||status==='blank';
 }
 
 function syncExamResultsFromAnswers(exam){
@@ -18628,8 +19231,8 @@ if(_gaFilterBackdrop)_gaFilterBackdrop.onclick=()=>setAnalysisFilterOpen(false);
 
 function examCardHTML(e){
   const validQs=getSortedQuestions(e);
-  const answered=validQs.filter(q=>qStatus(q)!=='pending').length;
-  const total=validQs.length;
+  const answered=validQs.filter(isExamQuestionAnswered).length;
+  const total=validQs.filter(q=>qStatus(q)!=='excluded').length;
   const needNotes=examNeedsAttention(e).length;
   const starredCount=validQs.filter(q=>q.starred).length;
   const badges=[];
@@ -18689,7 +19292,7 @@ function renderExamTagStats(){
     const allowed=exam.kind==='topical'?new Set(examSubjectNames(exam)):new Set(spec);
     exam.questions.forEach(q=>{
       if(!allowed.has(q.subject))return;
-      const st=qStatus(q);if(st==='pending')return;
+      const st=qStatus(q);if(st==='pending'||st==='excluded')return;
       const isWB=(st==='wrong'||st==='blank');if(isWB)totalWB++;
       let hasGeneral=false;
       /* The distribution widget is only about general mistake tags. */
@@ -18961,9 +19564,10 @@ function renderExamOverlay(){
   if(!exam)return;
   ensureContinuousNumbering(exam);
   const validQs=getSortedQuestions(exam);
-  const answered=validQs.filter(q=>qStatus(q)!=='pending').length;
+  const answered=validQs.filter(isExamQuestionAnswered).length;
+  const eligibleCount=validQs.filter(question=>qStatus(question)!=='excluded').length;
   document.getElementById('examOverlayTitle').textContent=exam.name;
-  const answerLine = validQs.length>0&&answered>0 ? ` • ${fa(answered)}/${fa(validQs.length)} • ${analysisPercent(answered,validQs.length)} پاسخ ثبت شده` : '';
+  const answerLine = eligibleCount>0&&answered>0 ? ` • ${fa(answered)}/${fa(eligibleCount)} • ${analysisPercent(answered,eligibleCount)} پاسخ ثبت شده` : '';
   document.getElementById('examOverlaySub').textContent=`${keyLabel(exam.date)} • ${minToStr(exam.startMin)} تا ${minToStr(exam.endMin)}${answerLine}`;
   document.getElementById('examSettingsBtn').onclick=()=>openExamSettingsModal(exam.id);
   const body=document.getElementById('examOverlayBody');
@@ -19133,7 +19737,7 @@ function openExamSettingsModal(id,draft){
     subjectChoices.forEach(subject=>{
       const subjName=subject.name,target=subjectOrder.includes(subject.name)?(newCounts[subjName]||0):0;
       const cur=currentCounts[subjName]||0;
-      if(target<cur){const subjQs=exam.questions.filter(q=>q.subject===subjName);const toRemove=subjQs.slice(target);totalAnsweredToRemove+=toRemove.filter(q=>qStatus(q)!=='pending').length;}
+      if(target<cur){const subjQs=exam.questions.filter(q=>q.subject===subjName);const toRemove=subjQs.slice(target);totalAnsweredToRemove+=toRemove.filter(isExamQuestionAnswered).length;}
     });
     if(totalAnsweredToRemove>0){if(!confirm(`${fa(totalAnsweredToRemove)} سوال پاسخ‌داده‌شده حذف خواهد شد. ادامه؟`))return;}
     const oldOrder=getSortedQuestions(exam).map(question=>question.id);
@@ -19152,7 +19756,7 @@ function openExamSettingsModal(id,draft){
     exam.questionOrder=exam.kind==='topical'
       ?subjectOrder.flatMap(subject=>exam.questions.filter(question=>question.subject===subject).sort((a,b)=>a.number-b.number).map(question=>question.id))
       :[...keptOldOrder,...exam.questions.map(question=>question.id).filter(questionId=>!oldOrder.includes(questionId))];
-    getSortedQuestions(exam).forEach((question,index)=>{question.number=index+1;});
+    renumberExamQuestions(exam);
     exam.name=document.getElementById('esExamName').value.trim()||'آزمون';
     exam.date=dateKey;
     const tp={};
@@ -19252,70 +19856,91 @@ function renderExamInputTab(exam,box){
   }
   if(examCursorIndex>=sorted.length)examCursorIndex=sorted.length-1;
   if(examCursorIndex<0)examCursorIndex=0;
+  const questionById=new Map(sorted.map(question=>[question.id,question]));
   let html=`<div class="fast-summary"></div>`;
   html+=`<div class="exam-fast-toolbar"><button class="mini-btn${examKeyboardMode?' exam-on':''}" id="kbToggleBtn">⌨️ کیبورد: ${examKeyboardMode?'روشن ✓':'خاموش'}</button><button class="bulk-btn grow" id="bulkCorrectBtn">✓ ثبت صحیح بقیه</button><button class="mini-btn danger-strong" id="resetInputBtn">↺ ریست</button></div>`;
-  if(examKeyboardMode)html+=`<div class="fast-hint">⌨️ <b>3</b>=درست • <b>2</b>=غلط • <b>1</b>=نزده • <b>↑↓</b>=جابجایی</div>`;
+  html+=`<div class="exam-optional-hint">👻 سؤال گوست‌شده شماره‌اش را حفظ می‌کند؛ در نتیجه و درصدها محاسبه نمی‌شود و وارد تحلیل هم نمی‌شود.${examKeyboardMode?' <span>کیبورد: <b>0</b> گوست • <b>3</b> درست • <b>2</b> غلط • <b>1</b> نزده • <b>↑↓</b> جابه‌جایی</span>':''}</div>`;
   const cols=[];for(let i=0;i<sorted.length;i+=10)cols.push(sorted.slice(i,i+10));
   let gridHtml='';
+  let questionIndex=0;
   cols.forEach(col=>{
     gridHtml+='<div class="sg-col">';
     col.forEach(q=>{
       const st=qStatus(q);
       const color=subjColor(q.subject);
       const isCursor=examKeyboardMode&&sorted[examCursorIndex]&&sorted[examCursorIndex].id===q.id;
-      const idx=sorted.findIndex(x=>x.id===q.id);
+      const idx=questionIndex++;
       const starMark = q.starred ? '<span class="q-star-mark">⭐</span>' : '';
-      gridHtml+=`<div class="ist-row${isCursor?' cursor':''}" data-status="${st}" data-qid="${q.id}" data-idx="${idx}"><span class="snum" style="background:${color}">${fa(q.number)}${starMark}</span><div class="ist-btns"><button class="ist-b${st==='correct'?' on-c':''}" data-st="correct" data-qid="${q.id}">✓</button><button class="ist-b${st==='wrong'?' on-w':''}" data-st="wrong" data-qid="${q.id}">✗</button><button class="ist-b${st==='blank'?' on-n':''}" data-st="blank" data-qid="${q.id}">ن</button></div></div>`;
+      gridHtml+=`<div class="ist-row${isCursor?' cursor':''}" data-status="${st}" data-qid="${q.id}" data-idx="${idx}"><span class="snum" style="background:${color}" title="${st==='excluded'?'سوال گوست‌شده؛ خارج از محاسبه':`سوال ${fa(q.number)}`}">${fa(q.number)}${starMark}${st==='excluded'?'<span class="q-ghost-mark" aria-label="گوست">👻</span>':''}</span><div class="ist-btns"><button type="button" class="ist-b${st==='correct'?' on-c':''}" data-st="correct" aria-label="درست">✓</button><button type="button" class="ist-b${st==='wrong'?' on-w':''}" data-st="wrong" aria-label="غلط">✗</button><button type="button" class="ist-b${st==='blank'?' on-n':''}" data-st="blank" aria-label="نزده">ن</button><button type="button" class="ist-b ist-exclude${st==='excluded'?' on-x':''}" data-st="excluded" title="گوست؛ خارج از نتیجه و تحلیل" aria-label="گوست">👻</button></div></div>`;
     });
     gridHtml+='</div>';
   });
   html+=`<div class="sheet-grid">${gridHtml}</div>`;
   box.innerHTML=html;
   const refreshInputState=()=>{
-    const answered=sorted.filter(q=>qStatus(q)!=='pending');
+    let excluded=0;
+    let eligible=0;
+    const answered=sorted.filter(question=>{
+      const status=qStatus(question);
+      if(status==='excluded'){excluded++;return false;}
+      eligible++;
+      return isExamQuestionAnswered(question);
+    });
     const c=answered.filter(q=>qStatus(q)==='correct').length;
     const w=answered.filter(q=>qStatus(q)==='wrong').length;
     const b=answered.filter(q=>qStatus(q)==='blank').length;
-    box.querySelector('.fast-summary').innerHTML=`<span>ثبت‌شده: <b>${fa(answered.length)}</b>/${fa(sorted.length)}</span><span class="text-ok">✓ <b>${fa(c)}</b></span><span class="text-rose">✗ <b>${fa(w)}</b></span><span class="text-soft">ن <b>${fa(b)}</b></span>`;
+    box.querySelector('.fast-summary').innerHTML=`<span>پاسخ‌داده‌شده: <b>${fa(answered.length)}</b>/${fa(eligible)}</span><span class="text-ok">✓ <b>${fa(c)}</b></span><span class="text-rose">✗ <b>${fa(w)}</b></span><span class="text-soft">ن <b>${fa(b)}</b></span><span class="exam-excluded-count">👻 گوست: <b>${fa(excluded)}</b></span>`;
     box.querySelectorAll('.ist-row').forEach(row=>{
-      const question=exam.questions.find(item=>item.id===row.dataset.qid);
+      const question=questionById.get(row.dataset.qid);
       if(!question)return;
       const status=qStatus(question);
       row.dataset.status=status;
       row.classList.toggle('cursor',examKeyboardMode&&sorted[examCursorIndex]&&sorted[examCursorIndex].id===question.id);
+      const number=row.querySelector('.snum');
+      if(number){
+        number.innerHTML=`${fa(question.number)}${question.starred?'<span class="q-star-mark">⭐</span>':''}${status==='excluded'?'<span class="q-ghost-mark" aria-label="گوست">👻</span>':''}`;
+        number.title=status==='excluded'?'سوال گوست‌شده؛ خارج از محاسبه':`سوال ${fa(question.number)}`;
+      }
       row.querySelectorAll('.ist-b').forEach(button=>{
         button.classList.toggle('on-c',status==='correct'&&button.dataset.st==='correct');
         button.classList.toggle('on-w',status==='wrong'&&button.dataset.st==='wrong');
         button.classList.toggle('on-n',status==='blank'&&button.dataset.st==='blank');
+        button.classList.toggle('on-x',status==='excluded'&&button.dataset.st==='excluded');
       });
     });
+    if(examKeyboardMode){
+      const cursor=box.querySelector('.ist-row.cursor');
+      if(cursor)cursor.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
   };
   refreshInputState();
   document.getElementById('kbToggleBtn').onclick=()=>{examKeyboardMode=!examKeyboardMode;renderExamOverlay();};
-  box.querySelectorAll('.ist-b').forEach(btn=>{
-    btn.onclick=(e)=>{
-      e.stopPropagation();
-      const q=exam.questions.find(x=>x.id===btn.dataset.qid);
-      if(!q)return;
-      const idx=sorted.findIndex(x=>x.id===q.id);
+  box.addEventListener('click',e=>{
+    const button=e.target.closest('.ist-b');
+    if(button&&box.contains(button)){
+      const row=button.closest('.ist-row');
+      if(!row)return;
+      const question=questionById.get(row.dataset.qid);
+      if(!question)return;
+      const idx=+row.dataset.idx;
       if(idx>=0)examCursorIndex=idx;
-      const st=btn.dataset.st;
-      if(q.status===st)q.status='pending';else q.status=st;
-      if(qStatus(q)==='correct'){q.errorTypes=[];q.errorDetails={};q.reviewSolvable=null;q.figureRef='';}
-      q.ts=Date.now();syncExamResultsFromAnswers(exam);save();refreshInputState();
-    };
-  });
-  box.querySelectorAll('.ist-row').forEach(row=>{
-    row.addEventListener('click',(e)=>{
-      if(e.target.closest('.ist-b'))return;
+      const nextStatus=button.dataset.st;
+      question.status=question.status===nextStatus?'pending':nextStatus;
+      if(qStatus(question)==='correct'){question.errorTypes=[];question.errorDetails={};question.reviewSolvable=null;question.figureRef='';}
+      renumberExamQuestions(exam);
+      question.ts=Date.now();syncExamResultsFromAnswers(exam);save();refreshInputState();
+      return;
+    }
+    const row=e.target.closest('.ist-row');
+    if(row&&box.contains(row)){
       const idx=+row.dataset.idx;
       if(idx>=0){examCursorIndex=idx;refreshInputState();}
-    });
+    }
   });
   const bulk=document.getElementById('bulkCorrectBtn');
   if(bulk)bulk.onclick=()=>{exam.questions.filter(q=>qStatus(q)==='pending').forEach(q=>{q.status='correct';q.ts=Date.now();});syncExamResultsFromAnswers(exam);save();refreshInputState();toast('ثبت شد');};
   const reset=document.getElementById('resetInputBtn');
-  if(reset)reset.onclick=()=>{if(!confirm('همه پاسخ‌ها ریست شوند؟'))return;exam.questions.forEach(q=>{q.status='pending';q.reviewSolvable=null;q.ts=Date.now();});syncExamResultsFromAnswers(exam);save();refreshInputState();toast('ریست شد');};
+  if(reset)reset.onclick=()=>{if(!confirm('همه پاسخ‌ها ریست شوند؟'))return;exam.questions.forEach(q=>{q.status='pending';q.reviewSolvable=null;q.ts=Date.now();});renumberExamQuestions(exam);syncExamResultsFromAnswers(exam);save();refreshInputState();toast('ریست شد');};
   box.refreshExamInputState=refreshInputState;
 }
 
@@ -19890,7 +20515,7 @@ function bindNoteItemHandlers(exam,box,item){
 }
 
 function renderExamNotesTab(exam,box){
-  const allQs=getSortedQuestions(exam);
+  const allQs=getSortedQuestions(exam).filter(question=>qStatus(question)!=='excluded');
   if(!allQs.length){
     box.innerHTML='<div class="empty-state">سوالی برای تحلیل نیست</div>';
     return;
@@ -20139,11 +20764,13 @@ document.addEventListener('keydown',(e)=>{
   if(e.code==='Digit1'||e.code==='Numpad1')action='blank';
   else if(e.code==='Digit2'||e.code==='Numpad2')action='wrong';
   else if(e.code==='Digit3'||e.code==='Numpad3')action='correct';
+  else if(e.code==='Digit0'||e.code==='Numpad0')action='excluded';
   else if(e.code==='ArrowUp'){examCursorIndex=Math.max(0,examCursorIndex-1);refreshInputState();e.preventDefault();return;}
   else if(e.code==='ArrowDown'){examCursorIndex=Math.min(sorted.length-1,examCursorIndex+1);refreshInputState();e.preventDefault();return;}
   if(!action)return;e.preventDefault();
   const q=sorted[examCursorIndex];if(!q)return;
   q.status=action;if(action==='correct'){q.errorTypes=[];q.errorDetails={};q.reviewSolvable=null;}q.ts=Date.now();
+  renumberExamQuestions(exam);
   if(examCursorIndex<sorted.length-1)examCursorIndex++;
   syncExamResultsFromAnswers(exam);save();refreshInputState();
 });
@@ -21979,6 +22606,31 @@ function openCompactClassEditor(subjectName, i){
 
 /* ============ PAGED NAVIGATION ============ */
 let settingsPage = 'home';
+
+/* ============ THEME ============ */
+function applyTheme(theme){
+  const selected=theme==='light'?'light':'dark';
+  document.documentElement.dataset.theme=selected;
+  document.documentElement.style.colorScheme=selected;
+  document.querySelectorAll('[data-theme-choice]').forEach(button=>{
+    button.setAttribute('aria-pressed',String(button.dataset.themeChoice===selected));
+  });
+  const themeColor=document.querySelector('meta[name="theme-color"]');
+  if(themeColor)themeColor.content=selected==='light'?'#f3f6fb':'#070b18';
+}
+document.querySelectorAll('[data-theme-choice]').forEach(button=>{
+  button.addEventListener('click',()=>{
+    const theme=button.dataset.themeChoice==='light'?'light':'dark';
+    try{
+      localStorage.setItem('masir-theme',theme);
+    }catch(error){
+      console.error('[theme] Could not save the selected theme:',error);
+      toast('ذخیرهٔ پوسته انجام نشد');
+      return;
+    }
+    applyTheme(theme);
+  });
+});
 
 /* ============ PWA INSTALL ============ */
 let deferredInstallPrompt = null;
@@ -27735,6 +28387,12 @@ function setupBackExitGuard(){
 }
 
 function init(){
+  try{
+    applyTheme(localStorage.getItem('masir-theme'));
+  }catch(error){
+    console.warn('[theme] Could not restore the selected theme:',error);
+    applyTheme('dark');
+  }
   loadTracker();
   renderActSubjects();
   renderActivityHeader();

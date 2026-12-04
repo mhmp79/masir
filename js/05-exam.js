@@ -20,7 +20,7 @@ let notesShowingCorrectQuestions=false;
 function isQuestionAnalyzed(question){
   if(!question)return false;
   const status=qStatus(question);
-  if(status==='pending')return false;
+  if(status==='pending'||status==='excluded')return false;
   const filled=(value)=>!!(value&&String(value).trim());
   const hasList=(value)=>Array.isArray(value)&&value.length>0;
   if(filled(question.note)||filled(question.questionText)||filled(question.answerText))return true;
@@ -230,16 +230,22 @@ function analysisPercent(analyzed,total){
 function examAnswerCountsBySubject(exam){
   const counts={};
   getSortedQuestions(exam).forEach(question=>{
+    const status=qStatus(question);
+    if(status==='excluded')return;
     const subject=question.subject;
     if(!counts[subject])counts[subject]={total:0,answered:0,correct:0,wrong:0,blank:0};
     const subjectCounts=counts[subject];
     subjectCounts.total++;
-    const status=qStatus(question);
     if(status==='pending')return;
     subjectCounts.answered++;
     subjectCounts[status]++;
   });
   return counts;
+}
+
+function isExamQuestionAnswered(question){
+  const status=qStatus(question);
+  return status==='correct'||status==='wrong'||status==='blank';
 }
 
 function syncExamResultsFromAnswers(exam){
@@ -347,8 +353,8 @@ if(_gaFilterBackdrop)_gaFilterBackdrop.onclick=()=>setAnalysisFilterOpen(false);
 
 function examCardHTML(e){
   const validQs=getSortedQuestions(e);
-  const answered=validQs.filter(q=>qStatus(q)!=='pending').length;
-  const total=validQs.length;
+  const answered=validQs.filter(isExamQuestionAnswered).length;
+  const total=validQs.filter(q=>qStatus(q)!=='excluded').length;
   const needNotes=examNeedsAttention(e).length;
   const starredCount=validQs.filter(q=>q.starred).length;
   const badges=[];
@@ -408,7 +414,7 @@ function renderExamTagStats(){
     const allowed=exam.kind==='topical'?new Set(examSubjectNames(exam)):new Set(spec);
     exam.questions.forEach(q=>{
       if(!allowed.has(q.subject))return;
-      const st=qStatus(q);if(st==='pending')return;
+      const st=qStatus(q);if(st==='pending'||st==='excluded')return;
       const isWB=(st==='wrong'||st==='blank');if(isWB)totalWB++;
       let hasGeneral=false;
       /* The distribution widget is only about general mistake tags. */
@@ -680,9 +686,10 @@ function renderExamOverlay(){
   if(!exam)return;
   ensureContinuousNumbering(exam);
   const validQs=getSortedQuestions(exam);
-  const answered=validQs.filter(q=>qStatus(q)!=='pending').length;
+  const answered=validQs.filter(isExamQuestionAnswered).length;
   document.getElementById('examOverlayTitle').textContent=exam.name;
-  const answerLine = validQs.length>0&&answered>0 ? ` • ${fa(answered)}/${fa(validQs.length)} • ${analysisPercent(answered,validQs.length)} پاسخ ثبت شده` : '';
+  const eligibleCount=validQs.filter(question=>qStatus(question)!=='excluded').length;
+  const answerLine = eligibleCount>0&&answered>0 ? ` • ${fa(answered)}/${fa(eligibleCount)} • ${analysisPercent(answered,eligibleCount)} پاسخ ثبت شده` : '';
   document.getElementById('examOverlaySub').textContent=`${keyLabel(exam.date)} • ${minToStr(exam.startMin)} تا ${minToStr(exam.endMin)}${answerLine}`;
   document.getElementById('examSettingsBtn').onclick=()=>openExamSettingsModal(exam.id);
   const body=document.getElementById('examOverlayBody');
@@ -852,7 +859,7 @@ function openExamSettingsModal(id,draft){
     subjectChoices.forEach(subject=>{
       const subjName=subject.name,target=subjectOrder.includes(subject.name)?(newCounts[subjName]||0):0;
       const cur=currentCounts[subjName]||0;
-      if(target<cur){const subjQs=exam.questions.filter(q=>q.subject===subjName);const toRemove=subjQs.slice(target);totalAnsweredToRemove+=toRemove.filter(q=>qStatus(q)!=='pending').length;}
+      if(target<cur){const subjQs=exam.questions.filter(q=>q.subject===subjName);const toRemove=subjQs.slice(target);totalAnsweredToRemove+=toRemove.filter(isExamQuestionAnswered).length;}
     });
     if(totalAnsweredToRemove>0){if(!confirm(`${fa(totalAnsweredToRemove)} سوال پاسخ‌داده‌شده حذف خواهد شد. ادامه؟`))return;}
     const oldOrder=getSortedQuestions(exam).map(question=>question.id);
@@ -871,7 +878,7 @@ function openExamSettingsModal(id,draft){
     exam.questionOrder=exam.kind==='topical'
       ?subjectOrder.flatMap(subject=>exam.questions.filter(question=>question.subject===subject).sort((a,b)=>a.number-b.number).map(question=>question.id))
       :[...keptOldOrder,...exam.questions.map(question=>question.id).filter(questionId=>!oldOrder.includes(questionId))];
-    getSortedQuestions(exam).forEach((question,index)=>{question.number=index+1;});
+    renumberExamQuestions(exam);
     exam.name=document.getElementById('esExamName').value.trim()||'آزمون';
     exam.date=dateKey;
     const tp={};
@@ -971,70 +978,91 @@ function renderExamInputTab(exam,box){
   }
   if(examCursorIndex>=sorted.length)examCursorIndex=sorted.length-1;
   if(examCursorIndex<0)examCursorIndex=0;
+  const questionById=new Map(sorted.map(question=>[question.id,question]));
   let html=`<div class="fast-summary"></div>`;
   html+=`<div class="exam-fast-toolbar"><button class="mini-btn${examKeyboardMode?' exam-on':''}" id="kbToggleBtn">⌨️ کیبورد: ${examKeyboardMode?'روشن ✓':'خاموش'}</button><button class="bulk-btn grow" id="bulkCorrectBtn">✓ ثبت صحیح بقیه</button><button class="mini-btn danger-strong" id="resetInputBtn">↺ ریست</button></div>`;
-  if(examKeyboardMode)html+=`<div class="fast-hint">⌨️ <b>3</b>=درست • <b>2</b>=غلط • <b>1</b>=نزده • <b>↑↓</b>=جابجایی</div>`;
+  html+=`<div class="exam-optional-hint">👻 سؤال گوست‌شده شماره‌اش را حفظ می‌کند؛ در نتیجه و درصدها محاسبه نمی‌شود و وارد تحلیل هم نمی‌شود.${examKeyboardMode?' <span>کیبورد: <b>0</b> گوست • <b>3</b> درست • <b>2</b> غلط • <b>1</b> نزده • <b>↑↓</b> جابه‌جایی</span>':''}</div>`;
   const cols=[];for(let i=0;i<sorted.length;i+=10)cols.push(sorted.slice(i,i+10));
   let gridHtml='';
+  let questionIndex=0;
   cols.forEach(col=>{
     gridHtml+='<div class="sg-col">';
     col.forEach(q=>{
       const st=qStatus(q);
       const color=subjColor(q.subject);
       const isCursor=examKeyboardMode&&sorted[examCursorIndex]&&sorted[examCursorIndex].id===q.id;
-      const idx=sorted.findIndex(x=>x.id===q.id);
+      const idx=questionIndex++;
       const starMark = q.starred ? '<span class="q-star-mark">⭐</span>' : '';
-      gridHtml+=`<div class="ist-row${isCursor?' cursor':''}" data-status="${st}" data-qid="${q.id}" data-idx="${idx}"><span class="snum" style="background:${color}">${fa(q.number)}${starMark}</span><div class="ist-btns"><button class="ist-b${st==='correct'?' on-c':''}" data-st="correct" data-qid="${q.id}">✓</button><button class="ist-b${st==='wrong'?' on-w':''}" data-st="wrong" data-qid="${q.id}">✗</button><button class="ist-b${st==='blank'?' on-n':''}" data-st="blank" data-qid="${q.id}">ن</button></div></div>`;
+      gridHtml+=`<div class="ist-row${isCursor?' cursor':''}" data-status="${st}" data-qid="${q.id}" data-idx="${idx}"><span class="snum" style="background:${color}" title="${st==='excluded'?'سوال گوست‌شده؛ خارج از محاسبه':`سوال ${fa(q.number)}`}">${fa(q.number)}${starMark}${st==='excluded'?'<span class="q-ghost-mark" aria-label="گوست">👻</span>':''}</span><div class="ist-btns"><button type="button" class="ist-b${st==='correct'?' on-c':''}" data-st="correct" aria-label="درست">✓</button><button type="button" class="ist-b${st==='wrong'?' on-w':''}" data-st="wrong" aria-label="غلط">✗</button><button type="button" class="ist-b${st==='blank'?' on-n':''}" data-st="blank" aria-label="نزده">ن</button><button type="button" class="ist-b ist-exclude${st==='excluded'?' on-x':''}" data-st="excluded" title="گوست؛ خارج از نتیجه و تحلیل" aria-label="گوست">👻</button></div></div>`;
     });
     gridHtml+='</div>';
   });
   html+=`<div class="sheet-grid">${gridHtml}</div>`;
   box.innerHTML=html;
   const refreshInputState=()=>{
-    const answered=sorted.filter(q=>qStatus(q)!=='pending');
+    let excluded=0;
+    let eligible=0;
+    const answered=sorted.filter(question=>{
+      const status=qStatus(question);
+      if(status==='excluded'){excluded++;return false;}
+      eligible++;
+      return isExamQuestionAnswered(question);
+    });
     const c=answered.filter(q=>qStatus(q)==='correct').length;
     const w=answered.filter(q=>qStatus(q)==='wrong').length;
     const b=answered.filter(q=>qStatus(q)==='blank').length;
-    box.querySelector('.fast-summary').innerHTML=`<span>ثبت‌شده: <b>${fa(answered.length)}</b>/${fa(sorted.length)}</span><span class="text-ok">✓ <b>${fa(c)}</b></span><span class="text-rose">✗ <b>${fa(w)}</b></span><span class="text-soft">ن <b>${fa(b)}</b></span>`;
+    box.querySelector('.fast-summary').innerHTML=`<span>پاسخ‌داده‌شده: <b>${fa(answered.length)}</b>/${fa(eligible)}</span><span class="text-ok">✓ <b>${fa(c)}</b></span><span class="text-rose">✗ <b>${fa(w)}</b></span><span class="text-soft">ن <b>${fa(b)}</b></span><span class="exam-excluded-count">👻 گوست: <b>${fa(excluded)}</b></span>`;
     box.querySelectorAll('.ist-row').forEach(row=>{
-      const question=exam.questions.find(item=>item.id===row.dataset.qid);
+      const question=questionById.get(row.dataset.qid);
       if(!question)return;
       const status=qStatus(question);
       row.dataset.status=status;
       row.classList.toggle('cursor',examKeyboardMode&&sorted[examCursorIndex]&&sorted[examCursorIndex].id===question.id);
+      const number=row.querySelector('.snum');
+      if(number){
+        number.innerHTML=`${fa(question.number)}${question.starred?'<span class="q-star-mark">⭐</span>':''}${status==='excluded'?'<span class="q-ghost-mark" aria-label="گوست">👻</span>':''}`;
+        number.title=status==='excluded'?'سوال گوست‌شده؛ خارج از محاسبه':`سوال ${fa(question.number)}`;
+      }
       row.querySelectorAll('.ist-b').forEach(button=>{
         button.classList.toggle('on-c',status==='correct'&&button.dataset.st==='correct');
         button.classList.toggle('on-w',status==='wrong'&&button.dataset.st==='wrong');
         button.classList.toggle('on-n',status==='blank'&&button.dataset.st==='blank');
+        button.classList.toggle('on-x',status==='excluded'&&button.dataset.st==='excluded');
       });
     });
+    if(examKeyboardMode){
+      const cursor=box.querySelector('.ist-row.cursor');
+      if(cursor)cursor.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
   };
   refreshInputState();
   document.getElementById('kbToggleBtn').onclick=()=>{examKeyboardMode=!examKeyboardMode;renderExamOverlay();};
-  box.querySelectorAll('.ist-b').forEach(btn=>{
-    btn.onclick=(e)=>{
-      e.stopPropagation();
-      const q=exam.questions.find(x=>x.id===btn.dataset.qid);
-      if(!q)return;
-      const idx=sorted.findIndex(x=>x.id===q.id);
+  box.addEventListener('click',e=>{
+    const button=e.target.closest('.ist-b');
+    if(button&&box.contains(button)){
+      const row=button.closest('.ist-row');
+      if(!row)return;
+      const question=questionById.get(row.dataset.qid);
+      if(!question)return;
+      const idx=+row.dataset.idx;
       if(idx>=0)examCursorIndex=idx;
-      const st=btn.dataset.st;
-      if(q.status===st)q.status='pending';else q.status=st;
-      if(qStatus(q)==='correct'){q.errorTypes=[];q.errorDetails={};q.reviewSolvable=null;q.figureRef='';}
-      q.ts=Date.now();syncExamResultsFromAnswers(exam);save();refreshInputState();
-    };
-  });
-  box.querySelectorAll('.ist-row').forEach(row=>{
-    row.addEventListener('click',(e)=>{
-      if(e.target.closest('.ist-b'))return;
+      const nextStatus=button.dataset.st;
+      question.status=question.status===nextStatus?'pending':nextStatus;
+      if(qStatus(question)==='correct'){question.errorTypes=[];question.errorDetails={};question.reviewSolvable=null;question.figureRef='';}
+      renumberExamQuestions(exam);
+      question.ts=Date.now();syncExamResultsFromAnswers(exam);save();refreshInputState();
+      return;
+    }
+    const row=e.target.closest('.ist-row');
+    if(row&&box.contains(row)){
       const idx=+row.dataset.idx;
       if(idx>=0){examCursorIndex=idx;refreshInputState();}
-    });
+    }
   });
   const bulk=document.getElementById('bulkCorrectBtn');
   if(bulk)bulk.onclick=()=>{exam.questions.filter(q=>qStatus(q)==='pending').forEach(q=>{q.status='correct';q.ts=Date.now();});syncExamResultsFromAnswers(exam);save();refreshInputState();toast('ثبت شد');};
   const reset=document.getElementById('resetInputBtn');
-  if(reset)reset.onclick=()=>{if(!confirm('همه پاسخ‌ها ریست شوند؟'))return;exam.questions.forEach(q=>{q.status='pending';q.reviewSolvable=null;q.ts=Date.now();});syncExamResultsFromAnswers(exam);save();refreshInputState();toast('ریست شد');};
+  if(reset)reset.onclick=()=>{if(!confirm('همه پاسخ‌ها ریست شوند؟'))return;exam.questions.forEach(q=>{q.status='pending';q.reviewSolvable=null;q.ts=Date.now();});renumberExamQuestions(exam);syncExamResultsFromAnswers(exam);save();refreshInputState();toast('ریست شد');};
   box.refreshExamInputState=refreshInputState;
 }
 
@@ -1609,7 +1637,7 @@ function bindNoteItemHandlers(exam,box,item){
 }
 
 function renderExamNotesTab(exam,box){
-  const allQs=getSortedQuestions(exam);
+  const allQs=getSortedQuestions(exam).filter(question=>qStatus(question)!=='excluded');
   if(!allQs.length){
     box.innerHTML='<div class="empty-state">سوالی برای تحلیل نیست</div>';
     return;
@@ -1858,11 +1886,13 @@ document.addEventListener('keydown',(e)=>{
   if(e.code==='Digit1'||e.code==='Numpad1')action='blank';
   else if(e.code==='Digit2'||e.code==='Numpad2')action='wrong';
   else if(e.code==='Digit3'||e.code==='Numpad3')action='correct';
+  else if(e.code==='Digit0'||e.code==='Numpad0')action='excluded';
   else if(e.code==='ArrowUp'){examCursorIndex=Math.max(0,examCursorIndex-1);refreshInputState();e.preventDefault();return;}
   else if(e.code==='ArrowDown'){examCursorIndex=Math.min(sorted.length-1,examCursorIndex+1);refreshInputState();e.preventDefault();return;}
   if(!action)return;e.preventDefault();
   const q=sorted[examCursorIndex];if(!q)return;
   q.status=action;if(action==='correct'){q.errorTypes=[];q.errorDetails={};q.reviewSolvable=null;}q.ts=Date.now();
+  renumberExamQuestions(exam);
   if(examCursorIndex<sorted.length-1)examCursorIndex++;
   syncExamResultsFromAnswers(exam);save();refreshInputState();
 });

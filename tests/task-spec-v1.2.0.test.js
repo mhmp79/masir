@@ -47,7 +47,7 @@ function loadFunctions(file, names, sandboxGlobals) {
     Math, JSON, Set, Map, Number, String, Array, Object, Date,
     fa: (n) => String(n), esc: (s) => String(s == null ? '' : s),
     getErr: () => null, errColor: () => '#fff', subjColor: () => '#fff',
-    qStatus: (q) => (['correct', 'wrong', 'blank', 'pending'].includes(q && q.status) ? q.status : 'pending'),
+    qStatus: (q) => (['correct', 'wrong', 'blank', 'pending', 'excluded'].includes(q && q.status) ? q.status : 'pending'),
     topicGrade: () => '',
     FA_DIGITS_MAP: '۰۱۲۳۴۵۶۷۸۹',
     EN_DIGIT_RE: /[0-9]/g,
@@ -488,6 +488,9 @@ const { isQuestionAnalyzed } = examCore;
 test('FEAT-1: pending question is never analyzed', () => {
   assert.strictEqual(isQuestionAnalyzed({ status: 'pending', note: 'x', errorTypes: ['e'] }), false);
 });
+test('FEAT-1: questions excluded from the optional section are not analyzed', () => {
+  assert.strictEqual(isQuestionAnalyzed({ status: 'excluded', note: 'old note', errorTypes: ['e'] }), false);
+});
 
 test('FEAT-1: every analysis field counts independently', () => {
   const base = { status: 'wrong', note: '', questionText: '', answerText: '', errorTypes: [], specialTags: [], questionTypes: [], reviewSolvable: null };
@@ -573,6 +576,48 @@ test('CLARIFIED: the analysis list only includes notes or question types', () =>
   assert.strictEqual(contentCore.qHasAnalysisContent({ questionTypes: ['qt1'] }), true);
 });
 
+const optionalAnswerCore = loadFunctions('js/05-exam.js', [
+  'examAnswerCountsBySubject', 'isExamQuestionAnswered'
+], {
+  getSortedQuestions: exam => exam.questions
+});
+test('EXAM: excluded optional questions do not enter answer totals', () => {
+  const exam = { questions: [
+    { subject: 'ریاضی', status: 'correct' },
+    { subject: 'ریاضی', status: 'blank' },
+    { subject: 'ریاضی', status: 'pending' },
+    { subject: 'ریاضی', status: 'excluded' },
+    { subject: 'فیزیک', status: 'excluded' },
+    { subject: 'فیزیک', status: 'wrong' }
+  ] };
+  const counts = optionalAnswerCore.examAnswerCountsBySubject(exam);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(counts.ریاضی)), {
+    total: 3, answered: 2, correct: 1, wrong: 0, blank: 1
+  });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(counts.فیزیک)), {
+    total: 1, answered: 1, correct: 0, wrong: 1, blank: 0
+  });
+  assert.strictEqual(optionalAnswerCore.isExamQuestionAnswered({ status: 'excluded' }), false);
+});
+
+const optionalNumberingCore = loadFunctions('js/01-core.js', ['renumberExamQuestions'], {
+  getSortedQuestions: exam => exam.questions
+});
+test('EXAM: ghosted questions keep their number and do not shift following questions', () => {
+  const exam = { questions: [
+    { id: 'q1', number: 1, status: 'pending' },
+    { id: 'q2', number: 2, status: 'excluded' },
+    { id: 'q3', number: 3, status: 'blank' },
+    { id: 'q4', number: 4, status: 'pending' }
+  ] };
+  optionalNumberingCore.renumberExamQuestions(exam);
+  assert.deepStrictEqual(Array.from(exam.questions.map(question => question.number)), [1, 2, 3, 4]);
+  assert.deepStrictEqual(Array.from(exam.questionOrder), ['q1', 'q2', 'q3', 'q4']);
+  exam.questions[1].status = 'pending';
+  optionalNumberingCore.renumberExamQuestions(exam);
+  assert.deepStrictEqual(Array.from(exam.questions.map(question => question.number)), [1, 2, 3, 4]);
+});
+
 /* ---------- CLARIFIED: legacy question/answer text survives normalization ---------- */
 const normalizeCore = loadFunctions('js/01-core.js', ['normalizeQuestion'], {
   uid: () => 'fixed-id',
@@ -582,6 +627,7 @@ const normalizeCore = loadFunctions('js/01-core.js', ['normalizeQuestion'], {
 test('CLARIFIED: normalizing keeps legacy text and structured options', () => {
   const q = normalizeCore.normalizeQuestion({
     id: 'q1',
+    status: 'excluded',
     questionText: 'متن قدیمی سوال',
     answerText: 'پاسخ قدیمی',
     options: ['الف', 'ب', 'ج', 'د', 'هـ'],
@@ -589,6 +635,7 @@ test('CLARIFIED: normalizing keeps legacy text and structured options', () => {
     legacyCorrectOptions: [0, 1]
   });
   assert.strictEqual(q.questionText, 'متن قدیمی سوال');
+  assert.strictEqual(q.status, 'excluded');
   assert.strictEqual(q.answerText, 'پاسخ قدیمی');
   assert.deepStrictEqual(Array.from(q.options), ['الف', 'ب', 'ج', 'د', 'هـ']);
   assert.deepStrictEqual(Array.from(q.correctOptions), [2]);

@@ -798,7 +798,7 @@ function normalizeQuestion(q){
     number: +q.number || 0,
     grade: GRADES.includes(q.grade) ? q.grade : '',
     topics: Array.isArray(q.topics) ? q.topics.filter(t => typeof t === 'string') : [],
-    status: ['correct','wrong','blank','pending'].includes(q.status) ? q.status : 'pending',
+    status: ['correct','wrong','blank','pending','excluded'].includes(q.status) ? q.status : 'pending',
     errorTypes: Array.isArray(q.errorTypes) ? q.errorTypes.filter(t => typeof t === 'string') : [],
     errorDetails: (q.errorDetails && typeof q.errorDetails === 'object') ? JSON.parse(JSON.stringify(q.errorDetails)) : {},
     specialTags: Array.isArray(q.specialTags) ? q.specialTags.filter(t => typeof t === 'string') : [],
@@ -1897,8 +1897,8 @@ function getErr(id){
   return null;
 }
 function errLabel(id){const e=getErr(id);return e?e.label:id;}
-function qStatus(q){return['correct','wrong','blank','pending'].includes(q.status)?q.status:'pending';}
-const STATUS_LABEL={correct:'درست',wrong:'غلط',blank:'نزده',pending:'ثبت نشده'};
+function qStatus(q){return['correct','wrong','blank','pending','excluded'].includes(q.status)?q.status:'pending';}
+const STATUS_LABEL={correct:'درست',wrong:'غلط',blank:'نزده',pending:'ثبت نشده',excluded:'انتخاب‌نشده'};
 
 function allSubjectsForSelect(){return[...state.subjects.filter(subject=>subject.type==='specialized'||isGeneralSubjectAvailableInField(subject,state.profile.field)),{name:OTHER_SUBJECT,color:subjColor(OTHER_SUBJECT),sessions:0,type:'other'}];}
 function subjectCanHaveTests(name){if(name===OTHER_SUBJECT)return false;const s=state.subjects.find(x=>x.name===name);return s?s.type==='specialized':false;}
@@ -2253,7 +2253,7 @@ function examNeedsAttention(exam){
   const allowed=new Set(examSubjectNames(exam));
   return exam.questions.filter(q=>allowed.has(q.subject)).filter(q=>{
     const st=qStatus(q);
-    if(st==='correct'||st==='pending')return false;
+    if(st==='correct'||st==='pending'||st==='excluded')return false;
     if(q.noteHidden)return false;
     const hasTags=['topics','errorTypes','specialTags','questionTypes'].some(key=>
       Array.isArray(q[key])&&q[key].length>0);
@@ -2264,9 +2264,24 @@ function ensureContinuousNumbering(exam){
   if(!exam||!exam.questions.length)return;
   const sorted=getSortedQuestions(exam);
   if(sorted.every((question,index)=>question.number===index+1))return;
-  sorted.forEach((q,i)=>{q.number=i+1;});
-  exam.questionOrder=sorted.map(question=>question.id);
+  renumberExamQuestions(exam);
   save();
+}
+function renumberExamQuestions(exam){
+  if(!exam||!Array.isArray(exam.questions))return false;
+  const sorted=getSortedQuestions(exam);
+  let changed=false;
+  sorted.forEach((question,index)=>{
+    const number=index+1;
+    if(question.number!==number){question.number=number;changed=true;}
+  });
+  const nextOrder=sorted.map(question=>question.id);
+  if(!Array.isArray(exam.questionOrder)||exam.questionOrder.length!==nextOrder.length||
+    nextOrder.some((id,index)=>exam.questionOrder[index]!==id)){
+    exam.questionOrder=nextOrder;
+    changed=true;
+  }
+  return changed;
 }
 function getSortedQuestions(exam){
   if(!exam||!Array.isArray(exam.questions))return[];

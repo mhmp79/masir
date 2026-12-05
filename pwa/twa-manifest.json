@@ -1,8 +1,8 @@
 {
   "packageId": "app.masirkonkur.twa",
   "host": "masir.ir",
-  "name": "مسیر",
-  "launcherName": "مسیر",
+  "name": "Masir",
+  "launcherName": "Masir",
   "display": "standalone",
   "themeColor": "#7c5cff",
   "themeColorDark": "#0b1024",
@@ -20,8 +20,8 @@
     "path": "./android.keystore",
     "alias": "android"
   },
-  "appVersion": "0.9.6",
-  "appVersionCode": 3,
+  "appVersion": "0.9.501",
+  "appVersionCode": 5,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://masir.ir/manifest.json",

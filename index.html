@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>مسیر</title>
 <meta name="theme-color" content="#000000">
-<meta name="application-name" content="مسیر">
+<meta name="application-name" content="Masir">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="مسیر">
+<meta name="apple-mobile-web-app-title" content="Masir">
 <link rel="preload" href="fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/01-base.css">
 <link rel="stylesheet" href="css/02-typography.css">
@@ -547,6 +547,12 @@
           <span class="set-link-arrow">‹</span>
         </button>
 
+        <button type="button" class="card settings-link" id="checkAppUpdateBtn">
+          <span class="set-link-icon">🔄</span>
+          <span class="set-link-copy"><b>بررسی به‌روزرسانی</b><small id="appUpdateStatus">بررسی نسخهٔ جدید برنامه</small></span>
+          <span class="set-link-arrow">‹</span>
+        </button>
+
         <button type="button" class="card settings-link danger-link" data-go="danger">
           <span class="set-link-icon">⚠️</span>
           <span class="set-link-copy"><b>حذف دادهها</b><small>پاک کردن اطلاعات سرور و دستگاه</small></span>
@@ -734,6 +740,11 @@
 
 <div class="modal-backdrop" id="modalBackdrop"><div class="modal" id="modalContent"></div></div>
 <div class="toast" id="toast"></div>
+<div class="app-update-notice" id="appUpdateNotice" role="status" aria-live="polite" hidden>
+  <div class="app-update-notice-copy"><b>به‌روزرسانی در دسترس است</b><span>برای دریافت نسخهٔ جدید برنامه را به‌روزرسانی کن.</span></div>
+  <button type="button" class="app-update-action" id="applyAppUpdateBtn">به‌روزرسانی</button>
+  <button type="button" class="app-update-dismiss" id="dismissAppUpdateBtn" aria-label="بعداً">×</button>
+</div>
 <div id="storageLoading" role="status" aria-live="polite">در حال بارگذاری اطلاعات…</div>
 
 <script src="js/00-utils.js"></script>
@@ -757,31 +768,107 @@
 
 <script>
 if ("serviceWorker" in navigator && location.protocol.indexOf('http') === 0) {
-  /* اگر نسخهٔ تازه‌ای از پوستهٔ برنامه نصب شود، صفحهٔ قدیمی پس از
-     رفتن به پس‌زمینه دوباره بارگذاری می‌شود تا کد جدید فعال شود. */
-  const hadController = !!navigator.serviceWorker.controller;
-  let shellReloading = false;
-  const applyShellUpdate = () => {
-    if (shellReloading) return;
-    shellReloading = true;
-    location.reload();
+  const updateNotice = document.getElementById('appUpdateNotice');
+  const updateStatus = document.getElementById('appUpdateStatus');
+  const applyUpdateButton = document.getElementById('applyAppUpdateBtn');
+  let appRegistration = null;
+  let watchedRegistration = null;
+  let applyingAppUpdate = false;
+
+  const setUpdateStatus = (message, state) => {
+    if (!updateStatus) return;
+    updateStatus.textContent = message;
+    updateStatus.dataset.state = state || '';
   };
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController) return;
-    if (document.visibilityState === 'hidden') { applyShellUpdate(); return; }
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') applyShellUpdate();
-    }, { once: true });
-  });
-  navigator.serviceWorker
-    .register('./sw.js', { updateViaCache: 'none' })
-    .then((reg) => {
-      reg.update().catch(() => {});
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+  const announceUpdate = () => {
+    if (updateNotice) updateNotice.hidden = false;
+    setUpdateStatus('نسخهٔ جدید آمادهٔ نصب است', 'available');
+  };
+  const watchRegistration = (registration) => {
+    appRegistration = registration;
+    if (registration.waiting && navigator.serviceWorker.controller) announceUpdate();
+    if (watchedRegistration === registration) return;
+    watchedRegistration = registration;
+    registration.addEventListener('updatefound', () => {
+      const installing = registration.installing;
+      if (!installing) return;
+      setUpdateStatus('نسخهٔ جدید در حال دریافت است…', 'checking');
+      installing.addEventListener('statechange', () => {
+        if (installing.state !== 'installed') return;
+        if (navigator.serviceWorker.controller) announceUpdate();
+        else setUpdateStatus('نسخهٔ برنامه آماده شد', 'ready');
       });
-    })
-    .catch((e) => console.warn('[sw] registration failed:', e));
+    });
+  };
+  const checkAppUpdate = async (manual) => {
+    if (!navigator.onLine) {
+      if (manual) setUpdateStatus('برای بررسی، اتصال اینترنت را فعال کن', 'offline');
+      return false;
+    }
+    if (manual) setUpdateStatus('در حال بررسی نسخهٔ جدید…', 'checking');
+    try {
+      const registration = appRegistration || await navigator.serviceWorker.ready;
+      watchRegistration(registration);
+      await registration.update();
+      if (registration.waiting && navigator.serviceWorker.controller) {
+        announceUpdate();
+      } else if (manual) {
+        setUpdateStatus('برنامه به‌روز است', 'current');
+      }
+      return true;
+    } catch (error) {
+      console.warn('[app-update] update check failed:', error);
+      setUpdateStatus('بررسی به‌روزرسانی انجام نشد؛ دوباره تلاش کن', 'error');
+      return false;
+    }
+  };
+
+  window.masirAppUpdates = { check: () => checkAppUpdate(true) };
+  const checkButton = document.getElementById('checkAppUpdateBtn');
+  if (checkButton) checkButton.addEventListener('click', () => { void checkAppUpdate(true); });
+  const dismissButton = document.getElementById('dismissAppUpdateBtn');
+  if (dismissButton) dismissButton.addEventListener('click', () => {
+    if (updateNotice) updateNotice.hidden = true;
+  });
+  if (applyUpdateButton) applyUpdateButton.addEventListener('click', () => {
+    const waiting = appRegistration && appRegistration.waiting;
+    if (!waiting) {
+      void checkAppUpdate(true);
+      return;
+    }
+    applyingAppUpdate = true;
+    applyUpdateButton.disabled = true;
+    applyUpdateButton.textContent = 'در حال به‌روزرسانی…';
+    waiting.postMessage('SKIP_WAITING');
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (applyingAppUpdate) location.reload();
+  });
+
+  const registerAndCheckUpdate = () => {
+    if (!navigator.onLine) return;
+    if (appRegistration) {
+      void checkAppUpdate(false);
+      return;
+    }
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then((registration) => {
+        watchRegistration(registration);
+        void checkAppUpdate(false);
+      })
+      .catch((error) => {
+        console.warn('[sw] registration failed:', error);
+        setUpdateStatus('ثبت بررسی‌گر به‌روزرسانی انجام نشد', 'error');
+      });
+  };
+  window.addEventListener('online', registerAndCheckUpdate);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') registerAndCheckUpdate();
+  });
+  window.setInterval(() => {
+    if (navigator.onLine && document.visibilityState === 'visible') registerAndCheckUpdate();
+  }, 60 * 60 * 1000);
+  registerAndCheckUpdate();
 }
 </script>
 

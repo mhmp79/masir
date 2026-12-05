@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>مسیر</title>
 <meta name="theme-color" content="#000000">
-<meta name="application-name" content="مسیر">
+<meta name="application-name" content="Masir">
 <script>
 try {
   if (localStorage.getItem('masir-theme') === 'light') document.documentElement.dataset.theme = 'light';
@@ -19,7 +19,7 @@ try {
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="مسیر">
+<meta name="apple-mobile-web-app-title" content="Masir">
 
 
 
@@ -9634,6 +9634,34 @@ body.focus-open { overflow: hidden; }
   .theme-choice { grid-template-columns: 32px 1fr 14px; gap: 6px; padding: 8px; }
   .theme-choice-preview { width: 32px; height: 34px; padding: 6px; }
 }
+.app-update-notice{
+  position:fixed;z-index:2000;top:max(14px,env(safe-area-inset-top));
+  left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:12px;
+  width:min(560px,calc(100vw - 24px));padding:13px;
+  border:1px solid rgba(124,92,255,.42);border-radius:16px;
+  background:linear-gradient(135deg,rgba(24,30,61,.98),rgba(17,22,44,.98));
+  box-shadow:0 18px 48px rgba(0,0,0,.4),0 0 24px rgba(124,92,255,.14);
+  color:#eef0ff;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+.app-update-notice[hidden]{display:none}
+.app-update-notice-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.app-update-notice-copy b{font-size:12px;font-weight:900}
+.app-update-notice-copy span{color:#aab3ca;font-size:10px;line-height:1.6}
+.app-update-action{
+  flex:0 0 auto;padding:9px 12px;border:0;border-radius:10px;
+  background:linear-gradient(135deg,#7c5cff,#5b8bff);color:#fff;
+  font:inherit;font-size:10px;font-weight:900;cursor:pointer;
+}
+.app-update-action:disabled{opacity:.65;cursor:wait}
+.app-update-dismiss{
+  flex:0 0 28px;width:28px;height:28px;padding:0;
+  border:1px solid rgba(255,255,255,.1);border-radius:9px;
+  background:rgba(255,255,255,.05);color:#aab3ca;
+  font:inherit;font-size:18px;line-height:1;cursor:pointer;
+}
+#appUpdateStatus[data-state="error"],#appUpdateStatus[data-state="offline"]{color:#fda4af}
+#appUpdateStatus[data-state="available"],#appUpdateStatus[data-state="current"]{color:#6ee7b7}
 
 </style>
 </head>
@@ -10172,6 +10200,12 @@ body.focus-open { overflow: hidden; }
           <span class="set-link-arrow">‹</span>
         </button>
 
+        <button type="button" class="card settings-link" id="checkAppUpdateBtn">
+          <span class="set-link-icon">🔄</span>
+          <span class="set-link-copy"><b>بررسی به‌روزرسانی</b><small id="appUpdateStatus">بررسی نسخهٔ جدید برنامه</small></span>
+          <span class="set-link-arrow">‹</span>
+        </button>
+
         <button type="button" class="card settings-link danger-link" data-go="danger">
           <span class="set-link-icon">⚠️</span>
           <span class="set-link-copy"><b>حذف دادهها</b><small>پاک کردن اطلاعات سرور و دستگاه</small></span>
@@ -10359,6 +10393,11 @@ body.focus-open { overflow: hidden; }
 
 <div class="modal-backdrop" id="modalBackdrop"><div class="modal" id="modalContent"></div></div>
 <div class="toast" id="toast"></div>
+<div class="app-update-notice" id="appUpdateNotice" role="status" aria-live="polite" hidden>
+  <div class="app-update-notice-copy"><b>به‌روزرسانی در دسترس است</b><span>برای دریافت نسخهٔ جدید برنامه را به‌روزرسانی کن.</span></div>
+  <button type="button" class="app-update-action" id="applyAppUpdateBtn">به‌روزرسانی</button>
+  <button type="button" class="app-update-dismiss" id="dismissAppUpdateBtn" aria-label="بعداً">×</button>
+</div>
 <div id="storageLoading" role="status" aria-live="polite">در حال بارگذاری اطلاعات…</div>
 
 
@@ -10382,31 +10421,101 @@ body.focus-open { overflow: hidden; }
 
 <script>
 if ("serviceWorker" in navigator && location.protocol.indexOf('http') === 0) {
-  /* اگر نسخهٔ تازه‌ای از پوستهٔ برنامه نصب شود، صفحهٔ قدیمی پس از
-     رفتن به پس‌زمینه دوباره بارگذاری می‌شود تا کد جدید فعال شود. */
-  const hadController = !!navigator.serviceWorker.controller;
-  let shellReloading = false;
-  const applyShellUpdate = () => {
-    if (shellReloading) return;
-    shellReloading = true;
-    location.reload();
+  const updateNotice = document.getElementById('appUpdateNotice');
+  const updateStatus = document.getElementById('appUpdateStatus');
+  const applyUpdateButton = document.getElementById('applyAppUpdateBtn');
+  let appRegistration = null;
+  let watchedRegistration = null;
+  let applyingAppUpdate = false;
+  const setUpdateStatus = (message, state) => {
+    if (!updateStatus) return;
+    updateStatus.textContent = message;
+    updateStatus.dataset.state = state || '';
   };
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController) return;
-    if (document.visibilityState === 'hidden') { applyShellUpdate(); return; }
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') applyShellUpdate();
-    }, { once: true });
-  });
-  navigator.serviceWorker
-    .register('./sw.js', { updateViaCache: 'none' })
-    .then((reg) => {
-      reg.update().catch(() => {});
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+  const announceUpdate = () => {
+    if (updateNotice) updateNotice.hidden = false;
+    setUpdateStatus('نسخهٔ جدید آمادهٔ نصب است', 'available');
+  };
+  const watchRegistration = (registration) => {
+    appRegistration = registration;
+    if (registration.waiting && navigator.serviceWorker.controller) announceUpdate();
+    if (watchedRegistration === registration) return;
+    watchedRegistration = registration;
+    registration.addEventListener('updatefound', () => {
+      const installing = registration.installing;
+      if (!installing) return;
+      setUpdateStatus('نسخهٔ جدید در حال دریافت است…', 'checking');
+      installing.addEventListener('statechange', () => {
+        if (installing.state !== 'installed') return;
+        if (navigator.serviceWorker.controller) announceUpdate();
+        else setUpdateStatus('نسخهٔ برنامه آماده شد', 'ready');
       });
-    })
-    .catch((e) => console.warn('[sw] registration failed:', e));
+    });
+  };
+  const checkAppUpdate = async (manual) => {
+    if (!navigator.onLine) {
+      if (manual) setUpdateStatus('برای بررسی، اتصال اینترنت را فعال کن', 'offline');
+      return false;
+    }
+    if (manual) setUpdateStatus('در حال بررسی نسخهٔ جدید…', 'checking');
+    try {
+      const registration = appRegistration || await navigator.serviceWorker.ready;
+      watchRegistration(registration);
+      await registration.update();
+      if (registration.waiting && navigator.serviceWorker.controller) announceUpdate();
+      else if (manual) setUpdateStatus('برنامه به‌روز است', 'current');
+      return true;
+    } catch (error) {
+      console.warn('[app-update] update check failed:', error);
+      setUpdateStatus('بررسی به‌روزرسانی انجام نشد؛ دوباره تلاش کن', 'error');
+      return false;
+    }
+  };
+  window.masirAppUpdates = { check: () => checkAppUpdate(true) };
+  const checkButton = document.getElementById('checkAppUpdateBtn');
+  if (checkButton) checkButton.addEventListener('click', () => { void checkAppUpdate(true); });
+  const dismissButton = document.getElementById('dismissAppUpdateBtn');
+  if (dismissButton) dismissButton.addEventListener('click', () => {
+    if (updateNotice) updateNotice.hidden = true;
+  });
+  if (applyUpdateButton) applyUpdateButton.addEventListener('click', () => {
+    const waiting = appRegistration && appRegistration.waiting;
+    if (!waiting) {
+      void checkAppUpdate(true);
+      return;
+    }
+    applyingAppUpdate = true;
+    applyUpdateButton.disabled = true;
+    applyUpdateButton.textContent = 'در حال به‌روزرسانی…';
+    waiting.postMessage('SKIP_WAITING');
+  });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (applyingAppUpdate) location.reload();
+  });
+  const registerAndCheckUpdate = () => {
+    if (!navigator.onLine) return;
+    if (appRegistration) {
+      void checkAppUpdate(false);
+      return;
+    }
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then((registration) => {
+        watchRegistration(registration);
+        void checkAppUpdate(false);
+      })
+      .catch((error) => {
+        console.warn('[sw] registration failed:', error);
+        setUpdateStatus('ثبت بررسی‌گر به‌روزرسانی انجام نشد', 'error');
+      });
+  };
+  window.addEventListener('online', registerAndCheckUpdate);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') registerAndCheckUpdate();
+  });
+  window.setInterval(() => {
+    if (navigator.onLine && document.visibilityState === 'visible') registerAndCheckUpdate();
+  }, 60 * 60 * 1000);
+  registerAndCheckUpdate();
 }
 </script>
 
@@ -10740,7 +10849,7 @@ if (typeof globalThis !== 'undefined') {
    نسخه ۰.۹.۴ — state.sessions جایگزین plan/reserved
    ============================================================ */
 
-const APP_VERSION = '0.9.7';
+const APP_VERSION = '0.9.501';
 if (typeof window !== 'undefined') window.APP_VERSION = APP_VERSION;
 
 /* ============ JALALI ============ */
@@ -22650,7 +22759,7 @@ function installHelpModal(isiOS){
     ? `<li>اپلیکیشن را در <b>Safari</b> باز کن (Chrome روی آیفون نصب PWA را نمیدهد).</li>
        <li>روی دکمهٔ <b>Share</b> (مربع با پیکان رو به بالا) بزن.</li>
        <li><b>Add to Home Screen</b> را انتخاب کن.</li>
-       <li>نام «مسیر» را تأیید و روی <b>Add</b> بزن؛ آیکون به صفحهٔ اصلی اضافه میشود.</li>
+       <li>نام «Masir» را تأیید و روی <b>Add</b> بزن؛ آیکون به صفحهٔ اصلی اضافه میشود.</li>
        <li>برای اجرای آفلاین، یک بار با اینترنت برنامه را باز کن تا فایلها ذخیره شوند.</li>`
     : `<li>در Chrome/Edge دسکتاپ روی آیکون <b>Install</b> کنار نوار آدرس بزن.</li>
        <li>اگر آیکون نیست، از منوی مرورگر (<b>⋮</b>) گزینهٔ <b>Cast, save, and share</b> ← <b>Install page as app</b> را بزن.</li>

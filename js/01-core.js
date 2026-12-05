@@ -5,7 +5,7 @@
    نسخه ۰.۹.۴ — state.sessions جایگزین plan/reserved
    ============================================================ */
 
-const APP_VERSION = '0.9.5';
+const APP_VERSION = '0.9.501';
 if (typeof window !== 'undefined') window.APP_VERSION = APP_VERSION;
 
 /* ============ JALALI ============ */

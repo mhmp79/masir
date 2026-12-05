@@ -881,8 +881,10 @@ test('CLARIFIED: comprehensive filters live in the analysis sidebar', () => {
 
 test('REWORK: service worker cache bypasses the API and has the current release version', () => {
   const sw = read('sw.js');
-  assert.ok(sw.includes('konkur-shell-v1-0-9-5-r56'), 'cache name must match the current release');
-  assert.ok(!sw.includes('konkur-shell-v1-0-9-5-r55'), 'the previous cache name must be gone');
+  assert.ok(sw.includes('konkur-shell-v0-9-501-r58'), 'cache name must match the current release');
+  assert.ok(!sw.includes('konkur-shell-v1-0-9-6-r57'), 'the previous cache name must be gone');
+  assert.ok(!/then\(\(\)\s*=>\s*self\.skipWaiting\(\)\)/.test(sw),
+    'updates must wait for the user to apply them');
   assert.ok(sw.includes("url.origin !== self.location.origin"), 'external origins must bypass the cache');
   assert.ok(/url\.pathname\.(?:startsWith\('\/api\/'\)|indexOf\('\/api\/'\)\s*===\s*0)/.test(sw),
     'same-origin /api/ requests must bypass the cache');
@@ -892,6 +894,21 @@ test('REWORK: service worker cache bypasses the API and has the current release 
   ].forEach(path => assert.ok(sw.includes(`'${path}'`), `${path} must be precached`));
   assert.ok(!/12-pocketbase|00-pocketbase|pocketbase/i.test(sw),
     'the offline shell must not precache the retired transport');
+});
+
+test('PWA: updates are checked online and applied only after user confirmation', () => {
+  const html = read('index.html');
+  const css = read('css/12-settings.css');
+  assert.ok(html.includes('id="checkAppUpdateBtn"'), 'settings needs a manual update check');
+  assert.ok(html.includes('id="appUpdateNotice"'), 'an in-app update notice must be available');
+  assert.ok(html.includes("addEventListener('online'"), 'reconnecting must trigger a background check');
+  assert.ok(html.includes("registration.addEventListener('updatefound'"), 'new workers must notify the page');
+  assert.ok(html.includes("waiting.postMessage('SKIP_WAITING')"), 'applying must activate the waiting worker');
+  assert.ok(css.includes('.app-update-notice'), 'update notice must use app styling');
+  const manifest = JSON.parse(read('manifest.json'));
+  assert.strictEqual(manifest.name, 'Masir');
+  assert.strictEqual(manifest.short_name, 'Masir');
+  assert.ok(html.includes('<meta name="apple-mobile-web-app-title" content="Masir">'));
 });
 
 test('REWORK: phone auth UI and SQL runtime are wired into the app', () => {
@@ -1237,10 +1254,10 @@ test('REWORK: weekly totals show correct/wrong/blank and plan images have a prev
   assert.ok(/\.plan-export-modal #piDownload\{\n?\s*position:sticky/.test(reportsCss), 'download button must stay fixed');
 });
 
-test('REWORK: app version is 0.9.5 everywhere', () => {
-  assert.ok(read('js/01-core.js').includes("const APP_VERSION = '0.9.5';"));
-  assert.strictEqual(JSON.parse(read('manifest.json')).version, '0.9.5');
-  assert.strictEqual(JSON.parse(read('pwa/twa-manifest.json')).appVersion, '0.9.5');
+test('REWORK: app version is 0.9.501 everywhere', () => {
+  assert.ok(read('js/01-core.js').includes("const APP_VERSION = '0.9.501';"));
+  assert.strictEqual(JSON.parse(read('manifest.json')).version, '0.9.501');
+  assert.strictEqual(JSON.parse(read('pwa/twa-manifest.json')).appVersion, '0.9.501');
 });
 
 test('REWORK: installed PWA uses a black status bar, not purple', () => {
@@ -1369,9 +1386,10 @@ test('BRAND: login uses the real app logo and the short name مسیر', () => {
   sourceFiles.forEach(rel => assert.ok(!read(rel).includes('مسیر کنکور'), `${rel} still has the old brand`));
   const html = read('index.html');
   assert.ok(html.includes('<title>مسیر</title>'));
-  assert.ok(html.includes('<meta name="application-name" content="مسیر">'));
-  assert.strictEqual(JSON.parse(read('manifest.json')).name, 'مسیر');
-  assert.strictEqual(JSON.parse(read('pwa/twa-manifest.json')).name, 'مسیر');
+  assert.ok(html.includes('<meta name="application-name" content="Masir">'));
+  assert.strictEqual(JSON.parse(read('manifest.json')).name, 'Masir');
+  assert.strictEqual(JSON.parse(read('manifest.json')).short_name, 'Masir');
+  assert.strictEqual(JSON.parse(read('pwa/twa-manifest.json')).name, 'Masir');
 });
 
 test('MOBILE: login card sits at the bottom with a compact welcome above it', () => {
@@ -1474,13 +1492,13 @@ test('DOMAIN: production TWA and SQL API are configured for masir.ir', () => {
   assert.ok(twa.maskableIconUrl.startsWith('https://masir.ir/'));
   assert.ok(twa.webManifestUrl.startsWith('https://masir.ir/'));
   assert.strictEqual(twa.fullScopeUrl, 'https://masir.ir/');
-  assert.strictEqual(twa.appVersionCode, 2);
+  assert.strictEqual(twa.appVersionCode, 5);
   assert.ok(gradle.includes("hostName: 'masir.ir'"));
   assert.ok(gradle.includes("resValue \"string\", \"webManifestUrl\", 'https://masir.ir/manifest.json'"));
   assert.ok(gradle.includes("resValue \"string\", \"fullScopeUrl\", 'https://masir.ir/'"));
-  assert.ok(gradle.includes('versionCode 2') && gradle.includes('versionName "0.9.5"'));
+  assert.ok(gradle.includes('versionCode 5') && gradle.includes('versionName "0.9.501"'));
   assert.ok(strings.includes('https://masir.ir'));
-  assert.ok(manifest.name === 'مسیر' && manifest.short_name === 'مسیر');
+  assert.ok(manifest.name === 'Masir' && manifest.short_name === 'Masir');
   assert.ok(sync.includes('return normalizeSqlBaseUrl(window.location.origin);'), 'API stays same-origin');
   assert.ok(/masir\\\.ir/.test(sync) && sync.includes('localStorage.removeItem(SQL_API_URL_KEY)'),
     'stale custom server URLs are dropped on the production domain');

@@ -421,6 +421,34 @@
   margin-top:7px;color:#aab3ca;font-size:10.5px;line-height:1.7;
   min-height:16px;
 }
+.app-update-notice{
+  position:fixed;z-index:2000;top:max(14px,env(safe-area-inset-top));
+  left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:12px;
+  width:min(560px,calc(100vw - 24px));padding:13px;
+  border:1px solid rgba(124,92,255,.42);border-radius:16px;
+  background:linear-gradient(135deg,rgba(24,30,61,.98),rgba(17,22,44,.98));
+  box-shadow:0 18px 48px rgba(0,0,0,.4),0 0 24px rgba(124,92,255,.14);
+  color:#eef0ff;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+.app-update-notice[hidden]{display:none}
+.app-update-notice-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.app-update-notice-copy b{font-size:12px;font-weight:900}
+.app-update-notice-copy span{color:#aab3ca;font-size:10px;line-height:1.6}
+.app-update-action{
+  flex:0 0 auto;padding:9px 12px;border:0;border-radius:10px;
+  background:linear-gradient(135deg,#7c5cff,#5b8bff);color:#fff;
+  font:inherit;font-size:10px;font-weight:900;cursor:pointer;
+}
+.app-update-action:disabled{opacity:.65;cursor:wait}
+.app-update-dismiss{
+  flex:0 0 28px;width:28px;height:28px;padding:0;
+  border:1px solid rgba(255,255,255,.1);border-radius:9px;
+  background:rgba(255,255,255,.05);color:#aab3ca;
+  font:inherit;font-size:18px;line-height:1;cursor:pointer;
+}
+#appUpdateStatus[data-state="error"],#appUpdateStatus[data-state="offline"]{color:#fda4af}
+#appUpdateStatus[data-state="available"],#appUpdateStatus[data-state="current"]{color:#6ee7b7}
 @media(max-width:520px){
   .sync-progress{padding:11px 12px}
 }

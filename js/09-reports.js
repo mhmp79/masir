@@ -336,9 +336,9 @@ function syncCellEditorState(){
         const wEl = card.querySelector('[data-field="wrong"]');
         const bEl = card.querySelector('[data-field="blank"]');
         act.tests = {
-          correct: cEl ? (+cEl.value || 0) : 0,
-          wrong: wEl ? (+wEl.value || 0) : 0,
-          blank: bEl ? (+bEl.value || 0) : 0
+          correct: cEl ? readInt(cEl.value,0) : 0,
+          wrong: wEl ? readInt(wEl.value,0) : 0,
+          blank: bEl ? readInt(bEl.value,0) : 0
         };
       } else {
         act.tests = null;

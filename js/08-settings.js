@@ -506,17 +506,17 @@ function openSubjectAdvancedModal(name){
 
     const recomputeTotal=()=>{
       let sum=0;
-      document.querySelectorAll('.adv-lessons-input').forEach(inp=>{sum+=Math.max(0,Math.min(200,+inp.value||0));});
+      document.querySelectorAll('.adv-lessons-input').forEach(inp=>{sum+=Math.max(0,Math.min(200,readInt(inp.value,0)));});
       const el=document.getElementById('advTotalLessons');if(el)el.textContent=fa(sum);
     };
     document.querySelectorAll('.adv-lessons-input').forEach(inp=>{inp.oninput=recomputeTotal;});
 
     document.getElementById('advSave').onclick=()=>{
-      s.sessions=Math.max(0,Math.min(200,+document.getElementById('advSessions').value||0));
+      s.sessions=Math.max(0,Math.min(200,readInt(document.getElementById('advSessions').value,0)));
       if(!isLocked){
         const lbg={'دهم':0,'یازدهم':0,'دوازدهم':0};
         const fl={'دهم':[],'یازدهم':[],'دوازدهم':[]};
-        document.querySelectorAll('.adv-lessons-input').forEach(inp=>{lbg[inp.dataset.grade]=Math.max(0,Math.min(200,+inp.value||0));});
+        document.querySelectorAll('.adv-lessons-input').forEach(inp=>{lbg[inp.dataset.grade]=Math.max(0,Math.min(200,readInt(inp.value,0)));});
         document.querySelectorAll('.adv-free-input').forEach(inp=>{
           const grade=inp.dataset.grade;const val=inp.value.trim();
           if(!val){fl[grade]=[];return;}
@@ -662,8 +662,8 @@ function openSubjectAdvancedModal(name){
 
     document.getElementById('advSave').onclick=()=>{
       syncDraftFromDOM();
-      const sess=Math.max(0,Math.min(200,+document.getElementById('advSessions').value||0));
-      const q=Math.max(0,Math.min(200,+document.getElementById('advDefaultQ').value||0));
+      const sess=Math.max(0,Math.min(200,readInt(document.getElementById('advSessions').value,0)));
+      const q=Math.max(0,Math.min(200,readInt(document.getElementById('advDefaultQ').value,0)));
       s.sessions=sess;s.defaultQ=q;
       s.questionTypes=draftTypes;s.emphasis=draftEmphasis;s.group=draftGroup;
       if(state.classes[s.name])state.classes[s.name].total=sess;
@@ -918,7 +918,7 @@ if(_examEnableToggle) _examEnableToggle.onchange=(ev)=>{
 };
 
 const _examDurationEl = document.getElementById('setExamDuration');
-if(_examDurationEl) _examDurationEl.onchange=(ev)=>{state.settings.examDuration=Math.max(0.5,Math.min(6,+ev.target.value||3));save();};
+if(_examDurationEl) _examDurationEl.onchange=(ev)=>{state.settings.examDuration=Math.max(0.5,Math.min(6,readNum(ev.target.value,3)));save();};
 
 const _examNameEl = document.getElementById('setExamName');
 if(_examNameEl) _examNameEl.onchange=(ev)=>{state.settings.examName=ev.target.value.trim()||'آزمایشی';save();};

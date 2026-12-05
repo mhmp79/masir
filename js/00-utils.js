@@ -123,11 +123,11 @@ function suggestQuestionTypeGroups(types, options) {
 }
 
 /* ---------- FEAT-5: delegated numeric input normalization ----------
-   Numeric fields are text inputs so Persian digits can be typed. Values are
-   normalized to ASCII immediately (1:1), keeping the caret where the user
-   left it. Date inputs are intentionally not matched. */
+   Numeric fields are text inputs so Persian/English digits can be typed.
+   Digits are normalized to Persian glyphs for display (keeping caret stable),
+   while readNum/readInt convert back to numbers for logic/storage. */
 function normalizeNumericInputValue(value, caretStart, caretEnd) {
-  const converted = toEnDigits(value).replace(/٫/g, '.');
+  const converted = toEnDigits(value).replace(/\u066B/g, '.');
   const start = caretStart == null ? converted.length : +caretStart;
   const end = caretEnd == null ? start : +caretEnd;
   let clean = '';
@@ -135,7 +135,7 @@ function normalizeNumericInputValue(value, caretStart, caretEnd) {
   let removedBeforeEnd = 0;
   for (let i = 0; i < converted.length; i++) {
     const char = converted[i];
-    if (/[0-9.\-]/.test(char)) clean += char;
+    if (/[0-9.\-]/.test(char)) clean += toFaDigits(char);
     else {
       if (i < start) removedBeforeStart++;
       if (i < end) removedBeforeEnd++;
@@ -158,9 +158,94 @@ function handleNumericInput(event) {
   try { input.setSelectionRange(preservedStart, preservedEnd); } catch (_) {}
 }
 
+function readNum(value, fallback=0){
+  const s = toEnDigits(String(value == null ? '' : value)).replace(/[^0-9.\-]/g,'').trim();
+  if(s===''||s==='-'||s==='.'||s==='-.') return fallback;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : fallback;
+}
+function readInt(value, fallback=0){
+  const n = readNum(value, NaN);
+  return Number.isFinite(n) ? Math.trunc(n) : fallback;
+}
+
+/* ---------- Half-space (nim-fasele) support for text inputs ----------
+   Converts space after specific Persian prefixes/particles into ZWNJ (\u200C)
+   so users get نیم‌فاصله naturally while typing. */
+const HALFSPACE_PREFIXES = ['می','نمی','بی','پیش','باز','بر','در','فرو','فرا','هم','نا','غیر','کم','پر'];
+function applyHalfSpace(value){
+  if(!value || value.indexOf(' ') === -1) return value;
+  let out = String(value);
+  // prefix + space + Persian letter => prefix + ZWNJ
+  for(const p of HALFSPACE_PREFIXES){
+    const re = new RegExp('(^|[\\s\\(\\[\\{«"\\u200C])(' + p + ') ', 'g');
+    out = out.replace(re, '$1$2\u200C');
+  }
+  // common verbal suffix patterns: " می کنم" style already covered by prefix rule
+  // "ها " before certain suffixes: "ها ی" / "ها یی" -> "ها‌ی/ها‌یی"
+  out = out.replace(/(\u0647\u0627) (\u06CC\u06CC?)(?=[\s\.\u060C\u061F!\?]|$)/g, '$1\u200C$2');
+  // "تر ین" -> "تر‌ین" (comparative/superlative common typo fix)
+  out = out.replace(/(\u062A\u0631) (\u06CC\u0646)(?=[\s\.\u060C\u061F!\?]|$)/g, '$1\u200C$2');
+  return out;
+}
+function handleHalfSpaceInput(event){
+  const input = event && event.target;
+  if(!input) return;
+  const tag = (input.tagName||'').toLowerCase();
+  if(tag !== 'input' && tag !== 'textarea') return;
+  if(tag === 'input'){
+    const type = (input.type||'text').toLowerCase();
+    if(['number','date','time','email','password','url','tel','checkbox','radio','file','range','color'].includes(type)) return;
+    if(input.classList && input.classList.contains('num-input')) return;
+  }
+  if(input.dir === 'ltr' || input.dataset.noHalfspace === '1') return;
+  if(typeof input.selectionStart !== 'number') return;
+  const val = input.value;
+  if(!val || val.indexOf(' ') === -1) return;
+  const next = applyHalfSpace(val);
+  if(next === val) return;
+  const start = input.selectionStart;
+  // count how many spaces became ZWNJ before caret
+  let delta = 0;
+  for(let i=0; i<Math.min(start, val.length, next.length); i++){
+    if(val[i] !== next[i]){ /* length same (space->ZWNJ) */ }
+  }
+  input.value = next;
+  try { input.setSelectionRange(start, start); } catch(_){}
+}
+
+function normalizeAllNumInputs(root){
+  const scope = root && root.querySelectorAll ? root : document;
+  scope.querySelectorAll('.num-input').forEach(input=>{
+    if(!input || typeof input.value !== 'string') return;
+    const v = input.value;
+    if(!v) return;
+    const normalized = normalizeNumericInputValue(v, v.length, v.length);
+    if(normalized.value !== v) input.value = normalized.value;
+  });
+}
+
 if (typeof document !== 'undefined') {
   document.addEventListener('input', handleNumericInput, true);
   document.addEventListener('change', handleNumericInput, true);
+  document.addEventListener('input', handleHalfSpaceInput, true);
+  // Normalize pre-filled numeric inputs (rendered with English digits) to Persian digits.
+  const _normObs = () => normalizeAllNumInputs(document);
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _normObs);
+  else _normObs();
+  new MutationObserver((mutations)=>{
+    for(const m of mutations){
+      if(m.type === 'childList'){
+        m.addedNodes.forEach(node=>{
+          if(!node || node.nodeType!==1) return;
+          if(node.classList && node.classList.contains('num-input')) {
+            const v=node.value; if(v){ const n=normalizeNumericInputValue(v,v.length,v.length); if(n.value!==v) node.value=n.value; }
+          }
+          if(node.querySelectorAll) normalizeAllNumInputs(node);
+        });
+      }
+    }
+  }).observe(document.documentElement, {childList:true, subtree:true});
 }
 
 /* Test/debug hook: harmless in the browser, useful for node-based checks. */
@@ -168,6 +253,9 @@ if (typeof globalThis !== 'undefined') {
   globalThis.__masirUtils = {
     toFaDigits, toEnDigits, levenshtein, jaccard,
     normalizeTypeLabel, questionTypeSimilarity, suggestQuestionTypeGroups,
-    normalizeNumericInputValue
+    normalizeNumericInputValue, readNum, readInt, applyHalfSpace
   };
+  globalThis.readNum = readNum;
+  globalThis.readInt = readInt;
+  globalThis.applyHalfSpace = applyHalfSpace;
 }

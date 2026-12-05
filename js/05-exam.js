@@ -575,7 +575,7 @@ function openNewExamModal(presetDate,draft){
   const box=document.getElementById('neSubjects');
   const topicsBox=document.getElementById('neTopics');
   const readCounts=()=>{
-    box.querySelectorAll('.etp-count').forEach(inp=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
+    box.querySelectorAll('.etp-count').forEach(inp=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,readInt(inp.value,0)));});
   };
   const renderSubjectPicker=()=>{
     const picker=document.getElementById('neSubjectPicker');
@@ -661,10 +661,8 @@ function openNewExamModal(presetDate,draft){
     if(!subjectOrder.length){toast('حداقل یک درس برای آزمون انتخاب کن');return;}
     const questions=[];
     subjectOrder.forEach(subject=>{
-      const topics=examTopics[subject]||[];
-      const grade=topics.length===1?topicGrade(subject,topics[0]):'';
       for(let index=0;index<(counts[subject]||0);index++){
-        questions.push({id:uid(),subject,number:questions.length+1,grade,topics:topics.slice(),status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()});
+        questions.push({id:uid(),subject,number:questions.length+1,grade:'',topics:[],status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()});
       }
     });
     if(!questions.length){toast('تعداد سؤال آزمون باید بیشتر از صفر باشد');return;}
@@ -827,7 +825,7 @@ function openExamSettingsModal(id,draft){
         return `<button type="button" class="exam-subject-chip ${selected?'on':''}" data-es-subject="${esc(subject.name)}" style="--exam-subject-color:${esc(subject.color)}">${selected?'✓ ':'＋ '}${esc(subject.name)}</button>`;
       }).join('');
       picker.querySelectorAll('[data-es-subject]').forEach(button=>button.onclick=()=>{
-        document.querySelectorAll('.es-count-input').forEach(input=>{currentCounts[input.dataset.subj]=Math.max(0,Math.min(200,+input.value||0));});
+        document.querySelectorAll('.es-count-input').forEach(input=>{currentCounts[input.dataset.subj]=Math.max(0,Math.min(200,readInt(input.value,0)));});
         const subject=button.dataset.esSubject;
         if(subjectOrder.includes(subject))subjectOrder=subjectOrder.filter(name=>name!==subject);
         else subjectOrder.push(subject);
@@ -856,7 +854,7 @@ function openExamSettingsModal(id,draft){
   renderExamSettingsFields();
   document.getElementById('esExamDatePicker').onclick=()=>{
     const counts={};
-    document.querySelectorAll('.es-count-input').forEach(inp=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
+    document.querySelectorAll('.es-count-input').forEach(inp=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,readInt(inp.value,0)));});
     const savedDraft={
       name:document.getElementById('esExamName').value,
       dateKey,
@@ -874,7 +872,7 @@ function openExamSettingsModal(id,draft){
   document.getElementById('esSave').onclick=()=>{
     if(!subjectOrder.length){toast('حداقل یک درس برای آزمون انتخاب کن');return;}
     const newCounts={};
-    document.querySelectorAll('.es-count-input').forEach(inp=>{newCounts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
+    document.querySelectorAll('.es-count-input').forEach(inp=>{newCounts[inp.dataset.subj]=Math.max(0,Math.min(200,readInt(inp.value,0)));});
     const orderedQuestions=getSortedQuestions(exam);
     let totalAnsweredToRemove=0;
     subjectChoices.forEach(subject=>{
@@ -884,9 +882,7 @@ function openExamSettingsModal(id,draft){
     });
     if(totalAnsweredToRemove>0){if(!confirm(`${fa(totalAnsweredToRemove)} سوال پاسخ‌داده‌شده حذف خواهد شد. ادامه؟`))return;}
     resizeExamQuestionCounts(exam,subjectOrder,newCounts,subjName=>{
-      const topics=exam.topics&&exam.topics[subjName]||[];
-      const grade=topics.length===1?topicGrade(subjName,topics[0]):'';
-      return{id:uid(),subject:subjName,number:0,grade,topics:topics.slice(),status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()};
+      return{id:uid(),subject:subjName,number:0,grade:'',topics:[],status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()};
     });
     exam.name=document.getElementById('esExamName').value.trim()||'آزمون';
     exam.date=dateKey;
@@ -932,16 +928,18 @@ function renderExamSettingsTopics(box,examTopics,subjects=state.subjects.filter(
 function applyExamTopicsToQuestions(exam){
   if(!exam||!Array.isArray(exam.questions))return;
   exam.questions.forEach(question=>{
-    /* FEAT-3: wrong/blank questions keep their own topics; only correct and
-       pending questions are prefilled from the exam topic selection. */
+    /* Wrong/blank questions keep their own topics. For pending/correct, only
+       keep topics that are still inside the exam's topic scope (don't auto-select). */
     const status=qStatus(question);
     if(status==='wrong'||status==='blank')return;
-    const topics=exam.topics&&exam.topics[question.subject];
-    if(!Array.isArray(topics)||!topics.length)return;
-    question.topics=topics.slice();
-    if(topics.length===1){
-      const grade=topicGrade(question.subject,topics[0]);
+    const allowed=new Set((exam.topics&&exam.topics[question.subject])||[]);
+    if(!allowed.size) return; // no scope defined: leave as-is
+    question.topics=(Array.isArray(question.topics)?question.topics:[]).filter(t=>allowed.has(t));
+    if(question.topics.length===1){
+      const grade=topicGrade(question.subject,question.topics[0]);
       if(grade)question.grade=grade;
+    }else if(question.topics.length===0){
+      // don't force a grade from exam scope; leave unset unless already meaningful
     }
   });
 }
@@ -1081,12 +1079,9 @@ function renderExamInputTab(exam,box){
    chips after an auto-save without touching textareas or the question picker. */
 function noteTopicChipsHTML(exam,q,color){
   const selectedExamTopics=(exam.topics&&exam.topics[q.subject])||[];
-  const gradeTopics=q.grade?getTopics(q.subject,q.grade):[];
-  /* Fall back to the exam's own topic list when the subject has no chapter
-     data for this grade, so the tag selector never loses all topic chips. */
-  const examTopics=q.grade&&gradeTopics.length
-    ?selectedExamTopics.filter(topic=>gradeTopics.includes(topic))
-    :selectedExamTopics;
+  /* Show the exam's selected topic scope as-is. Do NOT narrow by grade here:
+     narrowing hides valid topics from other grades and makes selected tags "disappear". */
+  const examTopics=selectedExamTopics;
   if(!examTopics.length)return'';
   const status=qStatus(q);
   const chips=examTopics.map(t=>{
@@ -1241,8 +1236,10 @@ function noteSpecialChipsHTML(q){
 }
 
 function noteChipSectionsHTML(exam,q,color,keys){
-  const generalChipsHtml=noteGeneralChipsHTML(q);
-  const specialChipsHtml=noteSpecialChipsHTML(q);
+  const st=qStatus(q);
+  const showGeneralTags = (st==='wrong'||st==='blank'); // general tags are mistake reasons
+  const generalChipsHtml=showGeneralTags?noteGeneralChipsHTML(q):'';
+  const specialChipsHtml=noteSpecialChipsHTML(q); // specialized tags can apply regardless
   const blocks={
     topics:noteTopicChipsHTML(exam,q,color),
     types:noteQuestionTypeChipsHTML(q),
@@ -1745,10 +1742,8 @@ function openQuestionNoteEditor(examId,qId){
     const st=s.status;
     const examT=(exam.topics&&exam.topics[q.subject])||[];
     const usingExamTopics=examT.length>0;
-    const gradeTopics=s.grade?getTopics(q.subject,s.grade):[];
-    const topics=usingExamTopics
-      ?(s.grade?examT.filter(topic=>gradeTopics.includes(topic)):examT)
-      :(s.grade?gradeTopics:[]);
+    /* Show the exam's topic scope without grade-narrowing so selected topics never disappear. */
+    const topics=usingExamTopics ? examT : (s.grade?getTopics(q.subject,s.grade):[]);
     const fixedProfileGrade=allowedGrades.length<=1;
     const topicChips=topics.length
       ?`<div class="nc-edit-block"><div class="nc-edit-label">📚 مبحث:</div><div class="nc-edit-chips">${topics.map(topic=>{
@@ -1820,7 +1815,7 @@ function openQuestionNoteEditor(examId,qId){
       ${typeChips}
       ${questionPaperHTML(s,q.id)}
 
-      ${showErrSection?`<label class="lbl mt-14">🏷️ تگ‌های عمومی</label><div class="err-grid" id="qErrorsGeneral">${generalTags.map(generalChipHTML).join('')}</div>`:`<div class="note-correct-hint boxed">${st==='correct'?'✓ سوال درست':'وضعیت را مشخص کن'}</div>`}
+      ${showErrSection?`<label class="lbl mt-14">🏷️ تگ‌های عمومی</label><div class="err-grid" id="qErrorsGeneral">${generalTags.map(generalChipHTML).join('')}</div>`:''}
 
       ${specialTagsForSubject.length > 0 ? `<label class="lbl mt-14">⭐ تگ‌های تخصصی</label><div class="err-grid">${specialTagsForSubject.map(specialChipHTML).join('')}</div>` : ''}
 
@@ -1940,7 +1935,7 @@ function openExamResultsModal(id){
     });
     document.getElementById('exResultMismatchStatus').innerHTML=examResultMismatchHTML(exam,results);
   };
-  const updateTotals=()=>{let c=0,w=0,b=0;document.querySelectorAll('#exResBody .ex-subj').forEach(inp=>{const f=inp.dataset.field;const v=+inp.value||0;if(f==='correct')c+=v;else if(f==='wrong')w+=v;else if(f==='blank')b+=v;});document.getElementById('exTotC').textContent=fa(c);document.getElementById('exTotW').textContent=fa(w);document.getElementById('exTotB').textContent=fa(b);const totalPct=examPctFromCounts(c,w,b,true);const totalPctEl=document.getElementById('exTotPct');if(totalPctEl)totalPctEl.textContent=totalPct==null?'—':fa(Math.round(totalPct))+'٪';updateMismatchWarning();};
+  const updateTotals=()=>{let c=0,w=0,b=0;document.querySelectorAll('#exResBody .ex-subj').forEach(inp=>{const f=inp.dataset.field;const v=readInt(inp.value,0);if(f==='correct')c+=v;else if(f==='wrong')w+=v;else if(f==='blank')b+=v;});document.getElementById('exTotC').textContent=fa(c);document.getElementById('exTotW').textContent=fa(w);document.getElementById('exTotB').textContent=fa(b);const totalPct=examPctFromCounts(c,w,b,true);const totalPctEl=document.getElementById('exTotPct');if(totalPctEl)totalPctEl.textContent=totalPct==null?'—':fa(Math.round(totalPct))+'%';updateMismatchWarning();};
   renderBody();updateTotals();
   document.getElementById('exResSave').onclick=()=>{
     const subjects={};

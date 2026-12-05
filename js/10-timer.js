@@ -424,9 +424,9 @@ function openUnifiedSaveModal(){
     }
 
     const updatePct = () => {
-      const c = +correctEl.value || 0;
-      const w = +wrongEl.value || 0;
-      const b = +blankEl.value || 0;
+      const c = readInt(correctEl.value,0);
+      const w = readInt(wrongEl.value,0);
+      const b = readInt(blankEl.value,0);
       const t = c + w + b;
       const pct = t ? Math.max(0, Math.round((3*c - w) / (3*t) * 100)) : 0;
       document.getElementById('umTestPct').innerHTML = `درصد: <b class="text-aqua fs-16">${fa(pct)}٪</b> <span class="text-muted fs-10h">(${fa(t)} تست)</span>`;
@@ -468,9 +468,9 @@ function openUnifiedSaveModal(){
 
       let tests = null;
       if(canTest && hasTestToggle.checked){
-        const c = +correctEl.value || 0;
-        const w = +wrongEl.value || 0;
-        const b = +blankEl.value || 0;
+        const c = readInt(correctEl.value,0);
+        const w = readInt(wrongEl.value,0);
+        const b = readInt(blankEl.value,0);
         if(c + w + b > 0){
           tests = { correct: c, wrong: w, blank: b };
         }
@@ -563,17 +563,17 @@ function bindTimerUI(){
   const pomBreakEl = document.getElementById('pomBreak');
   const pomRepsEl = document.getElementById('pomReps');
   if(pomWorkEl) pomWorkEl.onchange = () => {
-    const v = Math.max(1, Math.min(180, +pomWorkEl.value || 25));
+    const v = Math.max(1, Math.min(180, readInt(pomWorkEl.value,25)));
     pomWorkEl.value = v;
     if(timerState.pomWork !== v){ timerState.pomWork = v; saveTimerState(); if(!timerState.isRunning) updateTimerDisplay(); }
   };
   if(pomBreakEl) pomBreakEl.onchange = () => {
-    const v = Math.max(1, Math.min(60, +pomBreakEl.value || 5));
+    const v = Math.max(1, Math.min(60, readInt(pomBreakEl.value,5)));
     pomBreakEl.value = v;
     if(timerState.pomBreak !== v){ timerState.pomBreak = v; saveTimerState(); if(!timerState.isRunning) updateTimerDisplay(); }
   };
   if(pomRepsEl) pomRepsEl.onchange = () => {
-    const v = Math.max(1, Math.min(12, +pomRepsEl.value || 4));
+    const v = Math.max(1, Math.min(12, readInt(pomRepsEl.value,4)));
     pomRepsEl.value = v;
     if(timerState.pomReps !== v){ timerState.pomReps = v; saveTimerState(); if(!timerState.isRunning) updateTimerDisplay(); }
   };

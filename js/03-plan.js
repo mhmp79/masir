@@ -2451,7 +2451,7 @@ function openVolumeActivityModal(dayKey, draft) {
     subject,
     day: chosenDay,
     noTime: document.getElementById('vpActNoTime').checked,
-    dur: document.getElementById('vpActDur') ? parseInt(document.getElementById('vpActDur').value, 10) || 60 : null,
+    dur: document.getElementById('vpActDur') ? readInt(document.getElementById('vpActDur').value, 60) || 60 : null,
     start: startTp ? startTp.get() : null,
     end: endTp ? endTp.get() : null
   });
@@ -2493,7 +2493,7 @@ function openVolumeActivityModal(dayKey, draft) {
     if (!title) { toast('نام فعالیت را وارد کن'); return; }
     let s = null, e = null, minutes = 60;
     if (document.getElementById('vpActNoTime').checked) {
-      minutes = Math.max(15, Math.min(720, parseInt(document.getElementById('vpActDur').value, 10) || 60));
+      minutes = Math.max(15, Math.min(720, readInt(document.getElementById('vpActDur').value, 60) || 60));
     } else {
       s = startTp.get(); e = endTp.get();
       if (s == null || e == null || e <= s) { toast('ساعت شروع و پایان معتبر نیستند'); return; }
@@ -2713,7 +2713,7 @@ function openSessionEditor(sid, defaults) {
       id: s.id,
       subject: document.getElementById('seSubject').value,
       topic: document.getElementById('seTopic').value,
-      durMin: parseInt(document.getElementById('seDur').value, 10) || 120,
+      durMin: readInt(document.getElementById('seDur').value, 120) || 120,
       date: s.date,
       startMin: s.startMin,
       examId: s.examId
@@ -2741,7 +2741,7 @@ function openSessionEditor(sid, defaults) {
   document.getElementById('seSave').onclick = () => {
     const subject = document.getElementById('seSubject').value;
     const topic = document.getElementById('seTopic').value.trim();
-    const durMin = Math.max(15, Math.min(720, parseInt(document.getElementById('seDur').value, 10) || 120));
+    const durMin = Math.max(15, Math.min(720, readInt(document.getElementById('seDur').value, 120) || 120));
     let startMin = s.startMin;
     if (window._seStartTp) startMin = window._seStartTp.get();
     if (isEdit) {

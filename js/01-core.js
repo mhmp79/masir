@@ -5,7 +5,7 @@
    نسخه ۰.۹.۴ — state.sessions جایگزین plan/reserved
    ============================================================ */
 
-const APP_VERSION = '0.9.501';
+const APP_VERSION = '0.9.502';
 if (typeof window !== 'undefined') window.APP_VERSION = APP_VERSION;
 
 /* ============ JALALI ============ */
@@ -2165,25 +2165,25 @@ function createTimePair(container,opts){
   const mEl=container.querySelector('.time-m');
   hEl.addEventListener('keydown',(e)=>{if(e.key==='Enter'){e.preventDefault();mEl.focus();if(mEl.select)mEl.select();}});
   mEl.addEventListener('keydown',(e)=>{if(e.key==='Enter'){e.preventDefault();focusNextFieldAfter(container);}});
-  hEl.addEventListener('input',()=>{const v=hEl.value.replace(/\D/g,'');if(v!==hEl.value)hEl.value=v;if(v.length>=2&&+v<=24){mEl.focus();if(mEl.select)mEl.select();}});
-  mEl.addEventListener('input',()=>{const v=mEl.value.replace(/\D/g,'');if(v!==mEl.value)mEl.value=v;if(v.length>=2&&+v<=59){focusNextFieldAfter(container);}});
+  hEl.addEventListener('input',()=>{const raw=toEnDigits(hEl.value).replace(/\D/g,'');const v=raw.slice(0,2);const fa=toFaDigits(v);if(hEl.value!==fa)hEl.value=fa;if(v.length>=2&&+v<=24){mEl.focus();if(mEl.select)mEl.select();}});
+  mEl.addEventListener('input',()=>{const raw=toEnDigits(mEl.value).replace(/\D/g,'');const v=raw.slice(0,2);const fa=toFaDigits(v);if(mEl.value!==fa)mEl.value=fa;if(v.length>=2&&+v<=59){focusNextFieldAfter(container);}});
   hEl.addEventListener('blur',()=>{
-    const v=parseInt(hEl.value,10);
+    const v=readInt(hEl.value,NaN);
     if(isNaN(v)||v<0||v>24){if(hEl.value!=='')hEl.value='';}
-    else if(v===24){hEl.value=24;mEl.value='00';}
-    else hEl.value=v;
+    else if(v===24){hEl.value=toFaDigits('24');mEl.value=toFaDigits('00');}
+    else hEl.value=toFaDigits(String(v));
   });
   mEl.addEventListener('blur',()=>{
-    const hv=parseInt(hEl.value,10);
-    if(hv===24){mEl.value='00';return;}
-    const v=parseInt(mEl.value,10);
+    const hv=readInt(hEl.value,NaN);
+    if(hv===24){mEl.value=toFaDigits('00');return;}
+    const v=readInt(mEl.value,NaN);
     if(isNaN(v)||v<0||v>59){if(mEl.value!=='')mEl.value='';}
-    else mEl.value=pad2(v);
+    else mEl.value=toFaDigits(pad2(v));
   });
   if(opts.onChange){hEl.addEventListener('change',opts.onChange);mEl.addEventListener('change',opts.onChange);hEl.addEventListener('input',opts.onChange);mEl.addEventListener('input',opts.onChange);}
   return {
     get(){
-      const hv=parseInt(hEl.value,10),mv=parseInt(mEl.value,10);
+      const hv=readInt(hEl.value,NaN),mv=readInt(mEl.value,NaN);
       if(isNaN(hv)&&isNaN(mv))return null;
       if(isNaN(hv)||hv<0||hv>24)return null;
       const mm=isNaN(mv)?0:mv;
@@ -2191,7 +2191,7 @@ function createTimePair(container,opts){
       if(hv===24&&mm!==0)return null;
       return hv*60+mm;
     },
-    set(val){if(val==null){hEl.value='';mEl.value='';return;}hEl.value=Math.floor(val/60);mEl.value=pad2(val%60);},
+    set(val){if(val==null){hEl.value='';mEl.value='';return;}hEl.value=toFaDigits(String(Math.floor(val/60)));mEl.value=toFaDigits(pad2(val%60));},
     getHourEl(){return hEl;},getMinuteEl(){return mEl;},focus(){hEl.focus();}
   };
 }

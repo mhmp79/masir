@@ -413,7 +413,7 @@ if(_actTestsToggle)_actTestsToggle.addEventListener('change',(e)=>{document.getE
 
 function updateActPercent(){
   const cEl=document.getElementById('actCorrect'),wEl=document.getElementById('actWrong'),bEl=document.getElementById('actBlank');
-  const c=cEl?+cEl.value||0:0,w=wEl?+wEl.value||0:0,b=bEl?+bEl.value||0:0;
+  const c=cEl?readInt(cEl.value,0):0,w=wEl?readInt(wEl.value,0):0,b=bEl?readInt(bEl.value,0):0;
   const t=c+w+b;const p=t?Math.max(0,Math.round((3*c-w)/(3*t)*100)):0;
   const out=document.getElementById('actPercentLive');
   if(out) out.textContent=fa(p)+'٪';
@@ -440,7 +440,7 @@ if(_actSaveBtn)_actSaveBtn.onclick=()=>{
   if(eMin<=sMin){toast('پایان باید بعد از شروع باشد');return;}
   const topic=document.getElementById('actTopic').value.trim();
   const hasTests=document.getElementById('actTestsToggle').checked&&subjectCanHaveTests(actSubject);
-  const tests=hasTests?{correct:+document.getElementById('actCorrect').value||0,wrong:+document.getElementById('actWrong').value||0,blank:+document.getElementById('actBlank').value||0}:null;
+  const tests=hasTests?{correct:readInt(document.getElementById('actCorrect').value,0),wrong:readInt(document.getElementById('actWrong').value,0),blank:readInt(document.getElementById('actBlank').value,0)}:null;
   state.activities.push({id:uid(),date:dateKey,subject:actSubject,topic,startMin:sMin,endMin:eMin,minutes:eMin-sMin,tests,ts:Date.now()});
   save();
   document.getElementById('actTopic').value='';
@@ -646,7 +646,7 @@ function openEditActivityModal(a,onDone,draft){
     a.subject=document.getElementById('eaSubject').value;
     a.topic=document.getElementById('eaTopic').value.trim();
     a.startMin=s;a.endMin=e;a.minutes=e-s;
-    if(subjectCanHaveTests(a.subject)&&tgl.checked){a.tests={correct:+document.getElementById('eaCorrect').value||0,wrong:+document.getElementById('eaWrong').value||0,blank:+document.getElementById('eaBlank').value||0};}else a.tests=null;
+    if(subjectCanHaveTests(a.subject)&&tgl.checked){a.tests={correct:readInt(document.getElementById('eaCorrect').value,0),wrong:readInt(document.getElementById('eaWrong').value,0),blank:readInt(document.getElementById('eaBlank').value,0)};}else a.tests=null;
     if(isNew){
       state.activities.push(a);
       actSubject=a.subject;

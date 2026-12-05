@@ -616,11 +616,11 @@ function bindProgressSlider(inputId, onChange){
   const valueEl = document.getElementById(inputId + 'Value');
   if(!slider) return;
   slider.addEventListener('input', () => {
-    const val = parseInt(slider.value, 10);
+    const val = readInt(slider.value, 0);
     if(valueEl) valueEl.textContent = fa(val) + '٪';
   });
   slider.addEventListener('change', () => {
-    const val = parseInt(slider.value, 10);
+    const val = readInt(slider.value, 0);
     onChange(val);
   });
 }

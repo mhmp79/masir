@@ -101,6 +101,13 @@ function renderFocusMiniBar(){
   if(topic) topic.textContent=actLiveTopic||'در حال مطالعه';
   if(time) time.textContent=document.getElementById('timerDisplay')?.textContent||'00:00:00';
   if(dot) dot.style.background=subjColor(actSubject);
+  const stopBtn=document.getElementById('focusMiniStop');
+  if(stopBtn){
+    const running = typeof timerState!=='undefined' && !!timerState.isRunning;
+    const hasTime = typeof getTotalStudyMs==='function' ? getTotalStudyMs()>0 : false;
+    stopBtn.textContent = running ? 'توقف' : 'شروع';
+    stopBtn.style.display = (running || hasTime) ? '' : 'none';
+  }
 }
 function openFocusMode(){
   const fm=document.getElementById('focusMode');
@@ -310,6 +317,13 @@ const _focusMiniResume=document.getElementById('focusMiniResume');
 if(_focusMiniResume) _focusMiniResume.onclick=()=>{
   if(!document.getElementById('view-activity')?.classList.contains('active')) switchView('activity');
   openFocusMode();
+};
+const _focusMiniStop=document.getElementById('focusMiniStop');
+if(_focusMiniStop) _focusMiniStop.onclick=(e)=>{
+  e.preventDefault();
+  e.stopPropagation();
+  if(typeof timerToggle==='function') timerToggle();
+  renderFocusMiniBar();
 };
 renderFocusMiniBar();
 setInterval(renderFocusMiniBar,1000);

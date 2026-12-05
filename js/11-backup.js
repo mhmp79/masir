@@ -5,11 +5,11 @@
    نسخه ۱.۰.۰
    ============================================================ */
 
-const BACKUP_SCHEMA = 11;
+const BACKUP_SCHEMA = 12;
 const BACKUP_APP = 'konkur-unified';
 const BUILTIN_SUBJECT_BACKUP_FIELDS = [
   'color','defaultQ','sessions','errors','specialTags',
-  'lessonRecords','topicRecords','lessonSections'
+  'lessonRecords','topicRecords','lessonSections','questionTypes'
 ];
 
 function isBuiltinBackupSubject(subject){

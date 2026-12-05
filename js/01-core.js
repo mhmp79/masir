@@ -5,7 +5,7 @@
    نسخه ۰.۹.۴ — state.sessions جایگزین plan/reserved
    ============================================================ */
 
-const APP_VERSION = '0.9.502';
+const APP_VERSION = '0.9.503';
 if (typeof window !== 'undefined') window.APP_VERSION = APP_VERSION;
 
 /* ============ JALALI ============ */
@@ -212,11 +212,12 @@ function withoutStaticSubjectCurriculum(subject,field){
   if(isFieldManagedGeneralSubject(subject&&subject.name,field)&&subject.type==='general'){
     const result={...subject};
     ['grades','lessonsByGrade','freeLessons','topics'].forEach(key=>delete result[key]);
-    if(subject.name!=='زبان')delete result.lessonSections;
+    if(subject.name!=='ادبیات')delete result.lessonSections;
     return result;
   }
   if(!isFieldManagedSubject(subject))return subject;
   const result={...subject};
+  // Keep user-authored subject data (e.g. questionTypes) in backups.
   ['grades','topics','topicsByField','topicsByFieldVersion','chapterSections','lessonSections'].forEach(key=>delete result[key]);
   return result;
 }

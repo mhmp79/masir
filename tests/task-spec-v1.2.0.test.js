@@ -184,6 +184,8 @@ test('BUGFIX: exam settings save refreshes exam-linked timeline topics', () => {
   const end = exam.indexOf("document.getElementById('esDeleteExam').onclick");
   const save = exam.slice(start, end);
   assert.ok(/exam\.topics=tp/.test(save), 'exam topics save missing');
+  assert.ok(/resizeExamQuestionCounts\(exam,subjectOrder,newCounts/.test(save),
+    'settings must resize the same ordered question list used by answer entry');
   assert.ok(/syncExamSessionsTopics\(id\)/.test(save), 'exam-linked sessions must be relabelled on save');
   assert.ok(/renderPlan\(\)/.test(save), 'timeline must re-render after exam topic changes');
 });
@@ -616,6 +618,43 @@ test('EXAM: ghosted questions keep their number and do not shift following quest
   exam.questions[1].status = 'pending';
   optionalNumberingCore.renumberExamQuestions(exam);
   assert.deepStrictEqual(Array.from(exam.questions.map(question => question.number)), [1, 2, 3, 4]);
+});
+
+const resizeExamCore = loadFunctions('js/05-exam.js', ['resizeExamQuestionCounts'], {
+  getSortedQuestions: exam => {
+    const rank = new Map((exam.questionOrder || []).map((id, index) => [id, index]));
+    return exam.questions.filter(question => (exam.includedSubjects || []).includes(question.subject))
+      .slice().sort((a, b) => rank.get(a.id) - rank.get(b.id));
+  },
+  renumberExamQuestions: exam => {
+    exam.questions.forEach((question, index) => { question.number = index + 1; });
+    exam.questionOrder = exam.questions.map(question => question.id);
+  }
+});
+test('EXAM: settings question counts resize the ordered answer sheet and preserve ghost questions', () => {
+  const exam = {
+    includedSubjects: ['زیست', 'شیمی'],
+    subjectOrder: ['زیست', 'شیمی'],
+    questionOrder: ['b1', 'b2', 'b3', 'c1', 'c2'],
+    questions: [
+      { id: 'b1', subject: 'زیست', number: 1, status: 'correct' },
+      { id: 'b2', subject: 'زیست', number: 2, status: 'excluded' },
+      { id: 'b3', subject: 'زیست', number: 3, status: 'pending' },
+      { id: 'c1', subject: 'شیمی', number: 4, status: 'pending' },
+      { id: 'c2', subject: 'شیمی', number: 5, status: 'pending' }
+    ]
+  };
+  let nextId = 0;
+  const createQuestion = subject => ({ id: `new${++nextId}`, subject, status: 'pending', number: 0 });
+  const total = resizeExamCore.resizeExamQuestionCounts(exam, ['زیست', 'شیمی'], { زیست: 4, شیمی: 1 }, createQuestion);
+  assert.strictEqual(total, 5);
+  assert.deepStrictEqual(Array.from(exam.questions.map(question => question.id)), ['b1', 'b2', 'b3', 'new1', 'c1']);
+  assert.strictEqual(exam.questions[1].status, 'excluded', 'ghost state must survive resizing');
+  assert.deepStrictEqual(Array.from(exam.questions.map(question => question.number)), [1, 2, 3, 4, 5]);
+  assert.deepStrictEqual(Array.from(exam.questionOrder), ['b1', 'b2', 'b3', 'new1', 'c1']);
+  const reduced = resizeExamCore.resizeExamQuestionCounts(exam, ['زیست', 'شیمی'], { زیست: 1, شیمی: 2 }, createQuestion);
+  assert.strictEqual(reduced, 3);
+  assert.deepStrictEqual(Array.from(exam.questions.map(question => question.id)), ['b1', 'c1', 'new2']);
 });
 
 /* ---------- CLARIFIED: legacy question/answer text survives normalization ---------- */

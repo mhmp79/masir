@@ -248,6 +248,26 @@ function isExamQuestionAnswered(question){
   return status==='correct'||status==='wrong'||status==='blank';
 }
 
+function resizeExamQuestionCounts(exam,subjectOrder,counts,createQuestion){
+  const orderedQuestions=getSortedQuestions(exam);
+  const includedSet=new Set(subjectOrder);
+  const nextQuestions=[];
+  subjectOrder.forEach(subject=>{
+    const subjectQuestions=orderedQuestions.filter(question=>question.subject===subject);
+    const target=Math.max(0,Math.min(200,Math.floor(+counts[subject]||0)));
+    nextQuestions.push(...subjectQuestions.slice(0,target));
+    for(let index=subjectQuestions.length;index<target;index++){
+      nextQuestions.push(createQuestion(subject));
+    }
+  });
+  exam.questions=nextQuestions.filter(question=>includedSet.has(question.subject));
+  exam.includedSubjects=subjectOrder.slice();
+  exam.subjectOrder=subjectOrder.slice();
+  exam.questionOrder=exam.questions.map(question=>question.id);
+  renumberExamQuestions(exam);
+  return exam.questions.length;
+}
+
 function syncExamResultsFromAnswers(exam){
   if(exam.resultsSource==='manual'||(exam.hasResults&&exam.resultsSource!=='answers'))return;
   const answerCounts=examAnswerCountsBySubject(exam);
@@ -709,7 +729,7 @@ function renderExamOverlay(){
 }
 
 function renderExamAnalysisTab(exam,box){
-  const answered=getSortedQuestions(exam).some(question=>qStatus(question)!=='pending');
+  const answered=getSortedQuestions(exam).some(isExamQuestionAnswered);
   if(!answered&&!examAnswerMode){
     box.innerHTML=`
       <div class="empty-state lg">
@@ -855,30 +875,19 @@ function openExamSettingsModal(id,draft){
     if(!subjectOrder.length){toast('حداقل یک درس برای آزمون انتخاب کن');return;}
     const newCounts={};
     document.querySelectorAll('.es-count-input').forEach(inp=>{newCounts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
+    const orderedQuestions=getSortedQuestions(exam);
     let totalAnsweredToRemove=0;
     subjectChoices.forEach(subject=>{
       const subjName=subject.name,target=subjectOrder.includes(subject.name)?(newCounts[subjName]||0):0;
-      const cur=currentCounts[subjName]||0;
-      if(target<cur){const subjQs=exam.questions.filter(q=>q.subject===subjName);const toRemove=subjQs.slice(target);totalAnsweredToRemove+=toRemove.filter(isExamQuestionAnswered).length;}
+      const subjQs=orderedQuestions.filter(question=>question.subject===subjName);
+      if(target<subjQs.length)totalAnsweredToRemove+=subjQs.slice(target).filter(isExamQuestionAnswered).length;
     });
     if(totalAnsweredToRemove>0){if(!confirm(`${fa(totalAnsweredToRemove)} سوال پاسخ‌داده‌شده حذف خواهد شد. ادامه؟`))return;}
-    const oldOrder=getSortedQuestions(exam).map(question=>question.id);
-    subjectChoices.forEach(subject=>{
-      const subjName=subject.name,target=subjectOrder.includes(subject.name)?(newCounts[subjName]||0):0;
-      const cur=currentCounts[subjName]||0;
-      if(target>cur){const topics=exam.topics&&exam.topics[subjName]||[];const grade=topics.length===1?topicGrade(subjName,topics[0]):'';for(let i=0;i<target-cur;i++){exam.questions.push({id:uid(),subject:subjName,number:0,grade,topics:topics.slice(),status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()});}}
-      else if(target<cur){const subjQs=exam.questions.filter(q=>q.subject===subjName);const toRemoveIds=new Set(subjQs.slice(target).map(q=>q.id));exam.questions=exam.questions.filter(q=>!toRemoveIds.has(q.id));}
+    resizeExamQuestionCounts(exam,subjectOrder,newCounts,subjName=>{
+      const topics=exam.topics&&exam.topics[subjName]||[];
+      const grade=topics.length===1?topicGrade(subjName,topics[0]):'';
+      return{id:uid(),subject:subjName,number:0,grade,topics:topics.slice(),status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()};
     });
-    const includedSet=new Set(subjectOrder);
-    exam.questions=exam.questions.filter(question=>includedSet.has(question.subject));
-    exam.includedSubjects=subjectOrder.slice();
-    exam.subjectOrder=subjectOrder.slice();
-    const questionIds=new Set(exam.questions.map(question=>question.id));
-    const keptOldOrder=oldOrder.filter(questionId=>questionIds.has(questionId));
-    exam.questionOrder=exam.kind==='topical'
-      ?subjectOrder.flatMap(subject=>exam.questions.filter(question=>question.subject===subject).sort((a,b)=>a.number-b.number).map(question=>question.id))
-      :[...keptOldOrder,...exam.questions.map(question=>question.id).filter(questionId=>!oldOrder.includes(questionId))];
-    renumberExamQuestions(exam);
     exam.name=document.getElementById('esExamName').value.trim()||'آزمون';
     exam.date=dateKey;
     const tp={};

@@ -669,9 +669,15 @@ function openEditActivityModal(a,onDone,draft){
   };
   const deleteBtn=document.getElementById('eaDel');
   if(deleteBtn) deleteBtn.onclick=()=>{state.activities=state.activities.filter(x=>x.id!==a.id);save();closeModal();if(onDone)onDone();if(typeof renderWeeklyReport==='function') renderWeeklyReport();toast('حذف شد');};
-  const convBtn=document.getElementById('eaConvertToSession');
-  if(convBtn)convBtn.onclick=()=>{
-    if(!confirm('این فعالیت به تایم‌بلاک تبدیل شود؟'))return;
+    const convBtn=document.getElementById('eaConvertToSession');
+  if(convBtn)convBtn.onclick=async()=>{
+    const ok = await openConfirmModal({
+      title: 'تبدیل به جلسه برنامه',
+      message: 'این فعالیت به جلسه/بلاک برنامه تبدیل شود؟',
+      confirmText: 'تبدیل کن',
+      cancelText: 'انصراف'
+    });
+    if(!ok) return;
     if(typeof window.convertActivityToSession==='function'){
       window.convertActivityToSession(a.id);
       closeModal();
@@ -680,7 +686,7 @@ function openEditActivityModal(a,onDone,draft){
       if(typeof renderActivityList==='function')renderActivityList();
       if(typeof renderDashboard==='function')renderDashboard();
       if(typeof renderWeeklyReport==='function')renderWeeklyReport();
-      toast('به تایم‌بلاک تبدیل شد ✓');
+      toast('به جلسه برنامه تبدیل شد ✓');
     }else{
       toast('تابع تبدیل در دسترس نیست');
     }

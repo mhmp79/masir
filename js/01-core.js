@@ -26,10 +26,53 @@ const pad2=(n)=>String(n).padStart(2,'0');
 const keyOf=(jy,jm,jd)=>`${jy}/${pad2(jm)}/${pad2(jd)}`;
 const jKey=(j)=>keyOf(j.jy,j.jm,j.jd);
 const parseKey=(k)=>{const p=String(k).split('/').map(Number);return{jy:p[0],jm:p[1],jd:p[2]};};
-const NOW=new Date();
-const TODAY_JDN=g2d(NOW.getFullYear(),NOW.getMonth()+1,NOW.getDate());
-const TODAY_J=d2j(TODAY_JDN);
-const TODAY_KEY=jKey(TODAY_J);
+function calcToday(){
+  const now=new Date();
+  const jdn=g2d(now.getFullYear(),now.getMonth()+1,now.getDate());
+  return {jdn, j:d2j(jdn), key:jKey(d2j(jdn))};
+}
+let _today=calcToday();
+let TODAY_JDN=_today.jdn;
+let TODAY_J=_today.j;
+let TODAY_KEY=_today.key;
+function refreshToday(){
+  const next=calcToday();
+  if(next.jdn===TODAY_JDN) return false;
+  const prevJdn=TODAY_JDN;
+  const prevKey=TODAY_KEY;
+  TODAY_JDN=next.jdn; TODAY_J=next.j; TODAY_KEY=next.key;
+  // Keep "today"-anchored selections following the real day when they were on previous today.
+  try{ if(typeof actSelectedJDN!=='undefined' && actSelectedJDN===prevJdn) actSelectedJDN=TODAY_JDN; }catch(e){}
+  try{ if(typeof dashDay!=='undefined' && dashDay===prevJdn) dashDay=TODAY_JDN; }catch(e){}
+  try{ if(typeof calSelected!=='undefined' && calSelected===prevKey) calSelected=TODAY_KEY; }catch(e){}
+  try{ if(typeof tlSelectedKey!=='undefined' && tlSelectedKey===prevKey) tlSelectedKey=TODAY_KEY; }catch(e){}
+  try{ if(typeof volumeSelectedKey!=='undefined' && volumeSelectedKey===prevKey) volumeSelectedKey=TODAY_KEY; }catch(e){}
+  try{ if(typeof sleepSelectedJDN!=='undefined' && sleepSelectedJDN===prevJdn) sleepSelectedJDN=TODAY_JDN; }catch(e){}
+  try{ if(typeof phoneSelectedJDN!=='undefined' && phoneSelectedJDN===prevJdn) phoneSelectedJDN=TODAY_JDN; }catch(e){}
+  try{ document.dispatchEvent(new CustomEvent('day-changed',{detail:{prevKey,prevJdn,key:TODAY_KEY,jdn:TODAY_JDN}})); }catch(e){}
+  return true;
+}
+function handleDayChanged(){
+  try{ if(typeof renderDashboard==='function') renderDashboard(); }catch(e){}
+  try{ if(typeof renderPlan==='function') renderPlan(); else if(typeof renderPlanCalendar==='function') renderPlanCalendar(); }catch(e){}
+  try{ if(typeof renderTodayBoard==='function') renderTodayBoard(); }catch(e){}
+  try{ if(typeof renderActivityHeader==='function') renderActivityHeader(); }catch(e){}
+  try{ if(typeof renderActivityList==='function') renderActivityList(); }catch(e){}
+  try{ if(typeof renderWeeklyReport==='function') renderWeeklyReport(); }catch(e){}
+  try{ if(typeof updateKonkurCountdown==='function') updateKonkurCountdown(); }catch(e){}
+  try{ if(typeof updateTimerDisplay==='function') updateTimerDisplay(); }catch(e){}
+}
+function scheduleDayRolloverCheck(){
+  const now=new Date();
+  const next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,2);
+  const ms=Math.max(1000, next-now);
+  setTimeout(()=>{ const changed=refreshToday(); if(changed) handleDayChanged(); scheduleDayRolloverCheck(); }, ms);
+}
+if(typeof document!=='undefined'){
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ const changed=refreshToday(); if(changed) handleDayChanged(); } });
+  window.addEventListener('focus',()=>{ const changed=refreshToday(); if(changed) handleDayChanged(); });
+  scheduleDayRolloverCheck();
+}
 /* روز هدف کنکور بر اساس پایهٔ کاربر قابل تنظیم است. مقدار پیشفرض هر پایه
    در DEFAULT_KONKUR_KEYS نگه داشته میشود و کاربر میتواند آنرا در پروفایل
    با سلکتور تاریخ شمسی تغییر دهد. */
@@ -1656,8 +1699,67 @@ function takeStorageMutations(){
 function restoreStorageMutations(mutations){
   mutations.forEach(mutation=>{
     const key=`${mutation.store}::${mutation.id}`;
-    if(!pendingStorageMutations.has(key))pendingStorageMutations.set(key,mutation);
+    const existing=pendingStorageMutations.get(key);
+    if(!existing){ pendingStorageMutations.set(key,mutation); return; }
+    // Merge with any newer in-memory mutation so failed writes are not lost.
+    if(existing.operation==='delete' || mutation.operation==='delete'){
+      pendingStorageMutations.set(key, existing.operation==='delete' ? existing : mutation);
+      return;
+    }
+    const mergedFields = Array.from(new Set([...(mutation.fields||[]), ...(existing.fields||[])]));
+    const changedAt = Math.max(+mutation.changedAt||0, +existing.changedAt||0) || Date.now();
+    pendingStorageMutations.set(key, { ...mutation, ...existing, operation:'put', fields: mergedFields.length?mergedFields:(existing.fields||mutation.fields), changedAt });
   });
+}
+function clearPendingStorageMutations(){ pendingStorageMutations.clear(); }
+function getInMemoryPendingChanges(limit=500){
+  return [...pendingStorageMutations.values()].slice(0, Math.max(1, limit)).map(m=>({
+    id:`${m.store}::${m.id}`,
+    store:m.store,
+    recordId:m.id,
+    operation:m.operation,
+    changedAt:+m.changedAt||Date.now(),
+    deviceId:m.deviceId||syncDeviceId,
+    revision:m.revision||newSyncRevision(),
+    fields:Array.isArray(m.fields)?m.fields:undefined,
+    payload:m.operation==='delete' ? (m.value!=null?storageMutationRecord(m):undefined) : storageMutationRecord(m)
+  }));
+}
+function clearPersistedPendingChanges(){
+  if(storageMode==='indexeddb'){
+    if(!appStateRepository.database) return Promise.resolve();
+    return new Promise((resolve,reject)=>{
+      const tx=appStateRepository.database.transaction(SYNC_PENDING_STORE,'readwrite');
+      tx.objectStore(SYNC_PENDING_STORE).clear();
+      tx.oncomplete=()=>resolve();
+      tx.onerror=()=>reject(tx.error||new Error('پاک کردن صف همگام‌سازی ناموفق بود'));
+      tx.onabort=()=>reject(tx.error||new Error('پاک کردن صف همگام‌سازی لغو شد'));
+    });
+  }
+  const keys=[];
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(key&&key.startsWith(LOCAL_PENDING_PREFIX)) keys.push(key);
+  }
+  keys.forEach(key=>localStorage.removeItem(key));
+  return Promise.resolve();
+}
+function getPersistedPendingChangeCount(){
+  if(storageMode==='indexeddb'){
+    if(!appStateRepository.database) return Promise.resolve(0);
+    return new Promise((resolve,reject)=>{
+      const tx=appStateRepository.database.transaction(SYNC_PENDING_STORE,'readonly');
+      const req=tx.objectStore(SYNC_PENDING_STORE).count();
+      req.onsuccess=()=>resolve(+req.result||0);
+      req.onerror=()=>reject(req.error||new Error('خواندن تعداد صف همگام‌سازی ناموفق بود'));
+    });
+  }
+  let n=0;
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(key&&key.startsWith(LOCAL_PENDING_PREFIX)) n++;
+  }
+  return Promise.resolve(n);
 }
 function save(){
   const mutations=takeStorageMutations();
@@ -1722,13 +1824,23 @@ function applyRemoteChangesNow(puts, deletes, acknowledge){
 
 window.storageSync = {
   pendingChangesProvider: (limit) => {
+    const lim = Math.max(1, +limit || 500);
     if(storageMode==='indexeddb' && !appStateRepository.database){
-      return Promise.reject(new Error('ذخیره‌سازی همگام‌سازی در دسترس نیست'));
+      // Fallback: still expose unsent in-memory mutations (better than hiding them).
+      return Promise.resolve(getInMemoryPendingChanges(lim)).then(sanitizeSyncChanges);
     }
-    return flushStorage().then(() => storageMode==='indexeddb'
-      ? appStateRepository.getPendingChanges(limit)
-      : getLocalPendingChanges(limit)
-    ).then(sanitizeSyncChanges);
+    return flushStorage().catch(() => {}).then(() => storageMode==='indexeddb'
+      ? appStateRepository.getPendingChanges(lim)
+      : getLocalPendingChanges(lim)
+    ).then((persisted)=>{
+      const list = Array.isArray(persisted) ? persisted : [];
+      if(list.length >= lim) return list;
+      const mem = getInMemoryPendingChanges(lim - list.length);
+      // Avoid duplicates by id (prefer persisted record).
+      const seen = new Set(list.map(c=>c && c.id));
+      mem.forEach(m=>{ if(m && !seen.has(m.id)) { list.push(m); seen.add(m.id); } });
+      return list;
+    }).then(sanitizeSyncChanges);
   },
   acknowledger: (acknowledgements) => {
     if(!Array.isArray(acknowledgements) || acknowledgements.some(change => {
@@ -1742,6 +1854,16 @@ window.storageSync = {
     if(storageMode === 'indexeddb') return appStateRepository.acknowledgeChanges(acknowledgements);
     acknowledgeLocalChanges(acknowledgements);
     return Promise.resolve();
+  },
+  clearPendingChanges: async () => {
+    await flushStorage().catch(()=>{});
+    clearPendingStorageMutations();
+    await clearPersistedPendingChanges();
+  },
+  getPendingChangeCount: async () => {
+    await flushStorage().catch(()=>{});
+    const persisted = await getPersistedPendingChangeCount().catch(()=>0);
+    return (+persisted||0) + pendingStorageMutations.size;
   },
   /* اعمال تغییرات دریافتی از سرور بدون ثبت آن‌ها به‌عنوان تغییر محلی.
      اگر برای همان رکورد تغییری در انتظار ارسال باشد، نسخهٔ سرور کنار گذاشته
@@ -1761,7 +1883,8 @@ window.storageSync = {
       ? (appStateRepository.database ? appStateRepository.getPendingChanges(100000) : Promise.resolve([]))
       : Promise.resolve(getLocalPendingChanges(100000));
     return pendingRead.catch(() => []).then(pendingList => {
-      const guarded = new Set((pendingList || [])
+      const inMem = getInMemoryPendingChanges(100000);
+      const guarded = new Set([...(pendingList || []), ...inMem]
         .filter(change => change && change.store && change.recordId != null)
         .map(change => `${change.store}::${change.recordId}`));
       if (!guarded.size) return applyRemoteChangesNow(puts, deletes, acknowledge);
@@ -2365,7 +2488,37 @@ document.querySelectorAll('.nav-btn').forEach((btn)=>{btn.addEventListener('clic
 const modalBackdrop=document.getElementById('modalBackdrop');
 const modalContent=document.getElementById('modalContent');
 function openModal(html){modalContent.innerHTML=html;modalContent.classList.remove('report-modal');modalBackdrop.classList.add('show');document.body.style.overflow='hidden';modalContent.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal);}
-function closeModal(){modalBackdrop.classList.remove('show');modalContent.classList.remove('report-modal');if(currentExamId)document.body.style.overflow='hidden';else document.body.style.overflow='';}
+function closeModal(){
+  modalBackdrop.classList.remove('show');
+  modalContent.classList.remove('report-modal');
+  if(currentExamId)document.body.style.overflow='hidden';else document.body.style.overflow='';
+  if(window.__confirmResolve){ const r=window.__confirmResolve; window.__confirmResolve=null; try{ r(false); }catch(e){} }
+}
+function openConfirmModal(opts){
+  opts = opts || {};
+  const title = opts.title || 'تایید';
+  const message = opts.message || '';
+  const confirmText = opts.confirmText || 'تایید';
+  const cancelText = opts.cancelText || 'انصراف';
+  const danger = !!opts.danger;
+  return new Promise((resolve)=>{
+    openModal(`
+      <div class="modal-head"><div class="card-title">${esc(title)}</div><button class="icon-btn" data-close type="button">✕</button></div>
+      <div class="muted" style="line-height:1.9;font-size:13px;white-space:pre-line">${esc(message)}</div>
+      <div class="row mt-16">
+        <button class="btn ghost" id="appConfirmCancel" type="button">${esc(cancelText)}</button>
+        <button class="btn ${danger?'danger':'primary'}" id="appConfirmOk" type="button">${esc(confirmText)}</button>
+      </div>
+    `);
+    window.__confirmResolve = (v)=>{ resolve(v); };
+    const okBtn=document.getElementById('appConfirmOk');
+    const cancelBtn=document.getElementById('appConfirmCancel');
+    if(cancelBtn) cancelBtn.onclick=()=>{ const r=window.__confirmResolve; window.__confirmResolve=null; closeModal(); if(r) r(false); };
+    if(okBtn) okBtn.onclick=()=>{ const r=window.__confirmResolve; window.__confirmResolve=null; closeModal(); if(r) r(true); };
+    modalContent.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ const r=window.__confirmResolve; window.__confirmResolve=null; closeModal(); if(r) r(false); });
+  });
+}
+
 modalBackdrop.addEventListener('click',(e)=>{if(e.target===modalBackdrop)closeModal();});
 
 /* ============ DATE PICKER ============ */

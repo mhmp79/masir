@@ -279,9 +279,18 @@ async function deleteAccountData() {
   return client.deleteAccountData();
 }
 
-function logoutSql() {
+async function logoutSql() {
   stopRealtimePush();
   stopAutoSyncTimers();
+  // Safety: if local unsynced changes exist, upload once before dropping session.
+  try {
+    if (window.storageSync && typeof window.storageSync.getPendingChangeCount === 'function') {
+      const pendingCount = await window.storageSync.getPendingChangeCount();
+      if ((+pendingCount||0) > 0 && isLoggedIn()) {
+        await performUpload({ silent: true }).catch(()=>{});
+      }
+    }
+  } catch (e) {}
   clearSession();
   syncError = null;
   syncNotice = null;
@@ -874,12 +883,19 @@ async function performDownload(options) {
         });
         save();
         await flushStorage().catch(() => {});
+        // First sync replaces local state with server snapshot. Clear stale local pending queue
+        // before and after applying snapshot so old local records are not resurrected on upload.
+        if (window.storageSync && typeof window.storageSync.clearPendingChanges === 'function') {
+          await window.storageSync.clearPendingChanges().catch(() => {});
+        }
         replaceTrackedState(normalized, true);
         if (remoteTracker) applyRemoteTracker(remoteTracker);
         if (remoteTimer) applyRemoteTimer(remoteTimer);
         save();
         await flushStorage();
-        await acknowledgeAllPending().catch(() => {});
+        if (window.storageSync && typeof window.storageSync.clearPendingChanges === 'function') {
+          await window.storageSync.clearPendingChanges().catch(() => {});
+        }
       } else {
         save();
         await flushStorage();

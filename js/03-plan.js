@@ -2758,23 +2758,39 @@ function openSessionEditor(sid, defaults) {
   };
 
   if (isEdit) {
-    document.getElementById('seDelete').onclick = () => {
-      if (!confirm('این بازه حذف شود؟')) return;
+    document.getElementById('seDelete').onclick = async () => {
+      const ok = await openConfirmModal({
+        title: 'حذف بلاک',
+        message: 'این بلاک حذف شود؟',
+        confirmText: 'حذف',
+        cancelText: 'انصراف',
+        danger: true
+      });
+      if (!ok) return;
       deleteSession(s.id);
       closeModal();
       window._seStartTp = null;
       renderPlan();
       renderDashboard();
+      if(typeof renderTodayBoard==='function') renderTodayBoard();
       toast('حذف شد');
     };
     const convBtn = document.getElementById('seConvertToActivity');
-    if (convBtn) convBtn.onclick = () => {
-      if (!confirm('این بازه به فعالیت تبدیل شود؟')) return;
+    if (convBtn) convBtn.onclick = async () => {
+      const ok = await openConfirmModal({
+        title: 'تبدیل به فعالیت',
+        message: 'این بلاک به فعالیت ثبت‌شده تبدیل شود؟',
+        confirmText: 'تبدیل کن',
+        cancelText: 'انصراف'
+      });
+      if (!ok) return;
       convertSessionToActivity(s.id);
       closeModal();
       window._seStartTp = null;
       renderPlan();
       renderDashboard();
+      if(typeof renderTodayBoard==='function') renderTodayBoard();
+      if(typeof renderActivityList==='function') renderActivityList();
       toast('به فعالیت تبدیل شد ✓');
     };
   }

@@ -5,7 +5,7 @@
    نسخه ۰.۹.۴ — state.sessions جایگزین plan/reserved
    ============================================================ */
 
-const APP_VERSION = '0.9.503';
+const APP_VERSION = '0.9.504';
 if (typeof window !== 'undefined') window.APP_VERSION = APP_VERSION;
 
 /* ============ JALALI ============ */
@@ -1902,7 +1902,7 @@ function qStatus(q){return['correct','wrong','blank','pending','excluded'].inclu
 const STATUS_LABEL={correct:'درست',wrong:'غلط',blank:'نزده',pending:'ثبت نشده',excluded:'انتخاب‌نشده'};
 
 function allSubjectsForSelect(){return[...state.subjects.filter(subject=>subject.type==='specialized'||isGeneralSubjectAvailableInField(subject,state.profile.field)),{name:OTHER_SUBJECT,color:subjColor(OTHER_SUBJECT),sessions:0,type:'other'}];}
-function subjectCanHaveTests(name){if(name===OTHER_SUBJECT)return false;const s=state.subjects.find(x=>x.name===name);return s?s.type==='specialized':false;}
+function subjectCanHaveTests(name){if(name===OTHER_SUBJECT)return false;const s=state.subjects.find(x=>x.name===name);return !!s;}
 function subjectSelectOptions(list,selected='',includeOther=true){
   const specialized=list.filter(s=>s.name!==OTHER_SUBJECT&&s.type==='specialized');
   const general=list.filter(s=>s.name!==OTHER_SUBJECT&&s.type!=='specialized');
@@ -2168,6 +2168,8 @@ function createTimePair(container,opts){
   mEl.addEventListener('keydown',(e)=>{if(e.key==='Enter'){e.preventDefault();focusNextFieldAfter(container);}});
   hEl.addEventListener('input',()=>{const raw=toEnDigits(hEl.value).replace(/\D/g,'');const v=raw.slice(0,2);const fa=toFaDigits(v);if(hEl.value!==fa)hEl.value=fa;if(v.length>=2&&+v<=24){mEl.focus();if(mEl.select)mEl.select();}});
   mEl.addEventListener('input',()=>{const raw=toEnDigits(mEl.value).replace(/\D/g,'');const v=raw.slice(0,2);const fa=toFaDigits(v);if(mEl.value!==fa)mEl.value=fa;if(v.length>=2&&+v<=59){focusNextFieldAfter(container);}});
+  // Better UX: clicking the pair focuses the hour field; keep caret friendly.
+  container.addEventListener('click',(e)=>{ if(e.target===hEl||e.target===mEl) return; hEl.focus(); if(hEl.select) hEl.select(); });
   hEl.addEventListener('blur',()=>{
     const v=readInt(hEl.value,NaN);
     if(isNaN(v)||v<0||v>24){if(hEl.value!=='')hEl.value='';}

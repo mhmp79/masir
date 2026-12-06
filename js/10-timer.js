@@ -418,9 +418,9 @@ function openUnifiedSaveModal(){
     testFields.classList.toggle('hidden', !initialHasTest);
 
     if(initialHasTest){
-      correctEl.value = trkCounts.correct || '';
-      wrongEl.value = trkCounts.wrong || '';
-      blankEl.value = trkCounts.blank || '';
+      correctEl.value = trkCounts.correct ? fa(trkCounts.correct) : '';
+      wrongEl.value = trkCounts.wrong ? fa(trkCounts.wrong) : '';
+      blankEl.value = trkCounts.blank ? fa(trkCounts.blank) : '';
     }
 
     const updatePct = () => {

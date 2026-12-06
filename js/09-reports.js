@@ -258,7 +258,7 @@ function openCellEditor(subjName,dayKey){
       if(s==null||e==null||e<=s){hasError=true;return;}
       const topic=card.querySelector('[data-field="topic"]').value.trim();
       const hasTests=canTests&&card.querySelector('[data-field="hasTests"]').checked;
-      const tests=hasTests?{correct:+card.querySelector('[data-field="correct"]').value||0,wrong:+card.querySelector('[data-field="wrong"]').value||0,blank:+card.querySelector('[data-field="blank"]').value||0}:null;
+      const tests=hasTests?{correct:readInt(card.querySelector('[data-field="correct"]').value,0),wrong:readInt(card.querySelector('[data-field="wrong"]').value,0),blank:readInt(card.querySelector('[data-field="blank"]').value,0)}:null;
       newActs.push({id:cellEditorState.acts[i].id,date:cellEditorState.dayKey,subject:cellEditorState.subjName,topic,startMin:s,endMin:e,minutes:e-s,tests,ts:Date.now()});
     });
     if(hasError){toast('ساعت‌ها معتبر نیستند');return;}
@@ -296,9 +296,9 @@ function renderCellEditorBody(){
           <label class="switch"><input type="checkbox" data-field="hasTests" ${hasTests?'checked':''}><span></span></label>
         </div>
         <div data-tests-fields class="grid3 cell-tests-grid ${hasTests?'':'hidden'}">
-          <input dir="ltr" inputmode="numeric" class="input cell-test-input num-input" type="text" data-field="correct" value="${hasTests?act.tests.correct:''}" placeholder="درست">
-          <input dir="ltr" inputmode="numeric" class="input cell-test-input num-input" type="text" data-field="wrong" value="${hasTests?act.tests.wrong:''}" placeholder="غلط">
-          <input dir="ltr" inputmode="numeric" class="input cell-test-input num-input" type="text" data-field="blank" value="${hasTests?act.tests.blank:''}" placeholder="نزده">
+          <input dir="ltr" inputmode="numeric" class="input cell-test-input num-input" type="text" data-field="correct" value="${hasTests?fa(act.tests.correct):''}" placeholder="درست">
+          <input dir="ltr" inputmode="numeric" class="input cell-test-input num-input" type="text" data-field="wrong" value="${hasTests?fa(act.tests.wrong):''}" placeholder="غلط">
+          <input dir="ltr" inputmode="numeric" class="input cell-test-input num-input" type="text" data-field="blank" value="${hasTests?fa(act.tests.blank):''}" placeholder="نزده">
         </div>
       </div>`;
   }).join('');
@@ -311,7 +311,12 @@ function renderCellEditorBody(){
       const card=cb.closest('.cell-act-card');
       const idx=+card.dataset.idx;
       syncCellEditorState();
-      cellEditorState.acts[idx].tests=cb.checked?{correct:0,wrong:0,blank:0}:null;
+      const prev = cellEditorState.acts[idx].tests || {};
+      cellEditorState.acts[idx].tests = cb.checked ? {
+        correct: readInt(prev.correct, 0),
+        wrong: readInt(prev.wrong, 0),
+        blank: readInt(prev.blank, 0)
+      } : null;
       renderCellEditorBody();
     };
   });

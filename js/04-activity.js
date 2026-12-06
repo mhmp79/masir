@@ -437,10 +437,10 @@ function updateActDuration(){
   if(!d) return;
   const s=getTimePairValue('actStart');
   const e=getTimePairValue('actEnd');
-  if(s==null||e==null){d.textContent='مدت: —';d.style.color='';return;}
-  if(e>s){d.textContent='مدت: '+hmString(e-s);d.style.color='#22d3ee';}
-  else if(e===s){d.textContent='شروع و پایان برابر';d.style.color='#f43f5e';}
-  else{d.textContent='پایان باید بعد از شروع باشد';d.style.color='#f43f5e';}
+  if(s==null||e==null){d.textContent='مدت: —';d.style.color='#8b94ad';d.classList.remove('is-ok','is-bad');return;}
+  if(e>s){d.textContent='مدت: '+hmString(e-s);d.style.color='#22d3ee';d.classList.add('is-ok');d.classList.remove('is-bad');}
+  else if(e===s){d.textContent='شروع و پایان برابرند';d.style.color='#f43f5e';d.classList.add('is-bad');d.classList.remove('is-ok');}
+  else{d.textContent='پایان باید بعد از شروع باشد';d.style.color='#f43f5e';d.classList.add('is-bad');d.classList.remove('is-ok');}
 }
 
 /* ============ SAVE ACTIVITY (legacy manual form, kept if markup exists) ============ */
@@ -617,9 +617,9 @@ function openEditActivityModal(a,onDone,draft){
     </div>
     <div id="eaTestFields" class="mt-12 ${testsEnabled&&canTests?'':'hidden'}">
       <div class="grid3">
-        <input dir="ltr" inputmode="numeric" class="input num-input" id="eaCorrect" type="text" value="${testCounts.correct??''}" placeholder="درست">
-        <input dir="ltr" inputmode="numeric" class="input num-input" id="eaWrong" type="text" value="${testCounts.wrong??''}" placeholder="غلط">
-        <input dir="ltr" inputmode="numeric" class="input num-input" id="eaBlank" type="text" value="${testCounts.blank??''}" placeholder="نزده">
+        <input dir="ltr" inputmode="numeric" class="input num-input" id="eaCorrect" type="text" value="${(testCounts.correct===0||testCounts.correct)?fa(testCounts.correct):''}" placeholder="درست">
+        <input dir="ltr" inputmode="numeric" class="input num-input" id="eaWrong" type="text" value="${(testCounts.wrong===0||testCounts.wrong)?fa(testCounts.wrong):''}" placeholder="غلط">
+        <input dir="ltr" inputmode="numeric" class="input num-input" id="eaBlank" type="text" value="${(testCounts.blank===0||testCounts.blank)?fa(testCounts.blank):''}" placeholder="نزده">
       </div>
     </div>
     <div class="row mt-16">
@@ -994,7 +994,7 @@ function saveTracker(){
 function renderTracker(){
   document.querySelectorAll('.trk-input[data-input]').forEach(inp=>{
     const k=inp.dataset.input;
-    inp.value=trkCounts[k]>0?String(trkCounts[k]):'';
+    inp.value=trkCounts[k]>0?fa(String(trkCounts[k])):'';
   });
   const total=trkCounts.correct+trkCounts.wrong+trkCounts.blank;
   const totalEl=document.getElementById('trkTotal');
@@ -1022,8 +1022,9 @@ document.querySelectorAll('.trk-btn').forEach(btn=>{
 document.querySelectorAll('.trk-input[data-input]').forEach(inp=>{
   inp.oninput=()=>{
     const k=inp.dataset.input;
-    const clean=inp.value.replace(/[^\d]/g,'').slice(0,4);
-    if(clean!==inp.value)inp.value=clean;
+    const clean=toEnDigits(inp.value).replace(/[^0-9]/g,'').slice(0,4);
+    const display=clean?fa(clean):'';
+    if(inp.value!==display) inp.value=display;
     trkCounts[k]=clean?parseInt(clean,10):0;
     saveTracker();renderTracker();
   };

@@ -188,6 +188,16 @@ function applyHalfSpace(value){
   out = out.replace(/(\u062A\u0631) (\u06CC\u0646)(?=[\s\.\u060C\u061F!\?]|$)/g, '$1\u200C$2');
   return out;
 }
+function normalizeTextFieldDigits(value){
+  // Convert Latin/Arabic-Indic digits to Persian digits for Persian text inputs.
+  // 1:1 char mapping keeps caret position stable.
+  return String(value == null ? '' : value).replace(/[0-9\u0660-\u0669]/g, (ch) => {
+    if (ch >= '0' && ch <= '9') return FA_DIGITS_MAP[+ch];
+    const code = ch.charCodeAt(0) - 0x0660;
+    return (code >= 0 && code <= 9) ? FA_DIGITS_MAP[code] : ch;
+  });
+}
+
 function handleHalfSpaceInput(event){
   const input = event && event.target;
   if(!input) return;
@@ -195,23 +205,25 @@ function handleHalfSpaceInput(event){
   if(tag !== 'input' && tag !== 'textarea') return;
   if(tag === 'input'){
     const type = (input.type||'text').toLowerCase();
-    if(['number','date','time','email','password','url','tel','checkbox','radio','file','range','color'].includes(type)) return;
+    if(['number','date','time','email','password','url','tel','checkbox','radio','file','range','color','month','week','datetime-local'].includes(type)) return;
     if(input.classList && input.classList.contains('num-input')) return;
   }
-  if(input.dir === 'ltr' || input.dataset.noHalfspace === '1') return;
+  if(input.dir === 'ltr' || input.dataset.noHalfspace === '1' || input.dataset.noFaDigits === '1') return;
+  if(input.readOnly || input.disabled) return;
   if(typeof input.selectionStart !== 'number') return;
   const val = input.value;
-  if(!val || val.indexOf(' ') === -1) return;
-  const next = applyHalfSpace(val);
+  if(!val) return;
+
+  // 1) Normalize digits to Persian for regular Persian text fields.
+  let next = normalizeTextFieldDigits(val);
+  // 2) Apply half-space rules when there are spaces.
+  if(next.indexOf(' ') !== -1) next = applyHalfSpace(next);
+
   if(next === val) return;
-  const start = input.selectionStart;
-  // count how many spaces became ZWNJ before caret
-  let delta = 0;
-  for(let i=0; i<Math.min(start, val.length, next.length); i++){
-    if(val[i] !== next[i]){ /* length same (space->ZWNJ) */ }
-  }
+  const startPos = input.selectionStart;
+  const endPos = input.selectionEnd;
   input.value = next;
-  try { input.setSelectionRange(start, start); } catch(_){}
+  try { input.setSelectionRange(startPos, endPos); } catch(_){}
 }
 
 function normalizeAllNumInputs(root){

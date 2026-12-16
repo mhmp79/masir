@@ -22,6 +22,9 @@
   let errorText = '';
   let advisorCode = '';
   let advisorLinks = [];
+  let adminUsers = [];
+  let adminSearchQuery = '';
+  let adminSearchDone = false;
 
   function sync() {
     return window.sqlSync || window.masirSqlSync || null;
@@ -104,6 +107,10 @@
     if (!opts.keepAdvisorData) {
       advisorCode = '';
       advisorLinks = [];
+    }
+    if (mode === 'admin') {
+      adminUsers = [];
+      adminSearchDone = false;
     }
     const box = overlay();
     if (!box) return;
@@ -357,6 +364,15 @@
       </div>`;
   }
 
+  function accessLevelLabel(role) {
+    const labels = {
+      student: 'دانشآموز (سطح ۱)',
+      advisor: 'مشاور (سطح ۳)',
+      admin: 'مدیر (سطح ۲)'
+    };
+    return labels[String(role || '')] || String(role || 'نامشخص');
+  }
+
   function renderAdmin() {
     const createTab = adminTab === 'create';
     return `
@@ -366,11 +382,13 @@
         <p class="auth-path-hint">مسیر دسترسی: تنظیمات ← ویرایش حساب ← مدیریت کاربران ← ایجاد کاربر</p>
       </div>
       <div class="auth-tabs" role="tablist">
+        <button type="button" role="tab" class="auth-tab ${adminTab === 'users' ? 'active' : ''}" data-auth-admin-tab="users">کاربران و دسترسی</button>
         <button type="button" role="tab" class="auth-tab ${createTab ? 'active' : ''}" data-auth-admin-tab="create">ایجاد کاربر</button>
         <button type="button" role="tab" class="auth-tab ${adminTab === 'reset' ? 'active' : ''}" data-auth-admin-tab="reset">بازنشانی رمز</button>
         <button type="button" role="tab" class="auth-tab ${adminTab === 'link' ? 'active' : ''}" data-auth-admin-tab="link">اتصال مشاور</button>
       </div>
-      ${createTab ? renderAdminCreate() : (adminTab === 'reset' ? renderAdminReset() : renderAdminLink())}
+      ${adminTab === 'users' ? renderAdminUsers()
+        : (createTab ? renderAdminCreate() : (adminTab === 'reset' ? renderAdminReset() : renderAdminLink()))}
       ${feedback()}
       <div class="auth-actions">
         <button type="button" class="auth-link" data-auth-action="close">بستن</button>
@@ -418,6 +436,46 @@
       <button type="button" class="btn primary auth-submit" data-auth-action="admin-link" ${busy ? 'disabled' : ''}>
         ${busy ? 'در حال اتصال…' : 'اتصال مشاور به دانشآموز'}
       </button>`;
+  }
+
+  function renderAdminUsers() {
+    const rows = adminUsers.length
+      ? adminUsers.map((user) => {
+          const id = escapeHtml(String(user.id || ''));
+          const phone = escapeHtml(String(user.phone || ''));
+          const role = String(user.role || 'student');
+          const options = ['student', 'admin', 'advisor'].map((value) =>
+            `<option value="${value}" ${value === role ? 'selected' : ''}>${accessLevelLabel(value)}</option>`
+          ).join('');
+          return `
+            <div class="auth-user-row">
+              <div class="auth-user-meta">
+                <b>${escapeHtml(user.displayName || 'بدون نام')}</b>
+                <small dir="ltr">${phone}</small>
+                <span>سطح فعلی: ${accessLevelLabel(role)}</span>
+              </div>
+              <div class="auth-user-edit">
+                <select class="input auth-input" id="authRole_${id}" aria-label="سطح دسترسی ${phone}">
+                  ${options}
+                </select>
+                <button type="button" class="btn ghost auth-role-save" data-auth-action="admin-set-role"
+                  data-user-id="${id}" data-phone="${phone}" ${busy ? 'disabled' : ''}>ذخیره</button>
+              </div>
+            </div>`;
+        }).join('')
+      : `<div class="auth-hint">${adminSearchDone ? 'کاربری یافت نشد.' : 'برای جستجو، شماره یا نام کاربر را وارد کنید.'}</div>`;
+
+    return `
+      <div class="auth-field">
+        <label class="auth-label" for="authUserSearch">جستجوی کاربر</label>
+        <input class="input auth-input" id="authUserSearch" type="search" dir="ltr" autocomplete="off"
+          maxlength="80" placeholder="شماره یا نام" value="${escapeHtml(adminSearchQuery)}">
+      </div>
+      <button type="button" class="btn primary auth-submit" data-auth-action="admin-search" ${busy ? 'disabled' : ''}>
+        ${busy ? 'در حال جستجو…' : 'جستجو'}
+      </button>
+      <div class="auth-section-title">نتایج</div>
+      ${rows}`;
   }
 
   function renderAdvisorCode(role) {
@@ -679,6 +737,57 @@
     }
   }
 
+  async function doAdminSearch() {
+    const client = sync();
+    if (!client || !client.adminSearchUsers) return;
+    adminSearchQuery = valueOf('authUserSearch');
+    if (!adminSearchQuery) {
+      setResult('', 'شماره یا نام کاربر را وارد کنید.');
+      return;
+    }
+    setBusy(true, 'admin-search');
+    notice = '';
+    errorText = '';
+    try {
+      const result = await client.adminSearchUsers(adminSearchQuery, 50);
+      adminUsers = Array.isArray(result && result.users) ? result.users : [];
+      adminSearchDone = true;
+      setResult(`✓ ${adminUsers.length} کاربر یافت شد.`);
+      render();
+    } catch (error) {
+      setResult('', friendlyError(error));
+      render();
+    } finally {
+      busy = false;
+      if (isOpen()) render();
+    }
+  }
+
+  async function doAdminSetRole(button) {
+    const client = sync();
+    if (!client || !client.adminSetUserRole) return;
+    const id = String((button.dataset && button.dataset.userId) || '');
+    const phone = String((button.dataset && button.dataset.phone) || '');
+    const select = id ? document.getElementById(`authRole_${id}`) : null;
+    const role = select ? select.value : '';
+    if (!role) return;
+    setBusy(true, 'admin-set-role');
+    notice = '';
+    errorText = '';
+    try {
+      await client.adminSetUserRole({ id, phone }, role);
+      adminUsers = adminUsers.map((user) => String(user.id) === id ? { ...user, role } : user);
+      setResult('✓ سطح دسترسی کاربر بهروز شد.');
+      render();
+    } catch (error) {
+      setResult('', friendlyError(error));
+      render();
+    } finally {
+      busy = false;
+      if (isOpen()) render();
+    }
+  }
+
   async function refreshAdvisorData() {
     const client = sync();
     if (!client || !client.advisorLinks || !client.isLoggedIn()) return;
@@ -791,6 +900,8 @@
     if (action === 'admin-create') return void doAdminCreate();
     if (action === 'admin-reset') return void doAdminReset();
     if (action === 'admin-link') return void doAdminLink();
+    if (action === 'admin-search') return void doAdminSearch();
+    if (action === 'admin-set-role') return void doAdminSetRole(button);
     if (action === 'invite-advisor') return void inviteAdvisor();
     if (action === 'accept-advisor') return void acceptAdvisor();
   }

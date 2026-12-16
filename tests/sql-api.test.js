@@ -113,7 +113,8 @@ test('TRANSPORT: SQL adapter is the single active transport', () => {
   assert.ok(INDEX.includes('<script src="js/13-sql-api.js"></script>'), 'adapter is available to the source app');
   assert.ok(INDEX.includes('<script src="js/00-localstate.js"></script>'), 'local state helper is available to the source app');
   ['requestOtp', 'verifyOtp', 'login', 'completeSignup', 'resetPassword',
-    'changePassword', 'createUser', 'resetUserPassword', 'me', 'snapshot',
+    'changePassword', 'createUser', 'resetUserPassword', 'adminSearchUsers',
+    'adminSetUserRole', 'me', 'snapshot',
     'sendChanges', 'inviteAdvisor', 'acceptAdvisor', 'advisorLinks',
     'assignStudent', 'connect', 'disconnect']
     .forEach((name) => assert.strictEqual(typeof h.client[name], 'function', name));
@@ -302,6 +303,24 @@ test('HTTP: advisor and admin endpoints use the agreed paths', async () => {
   assert.deepStrictEqual(JSON.parse(h.calls[3].init.body), {
     advisor: '09123456789', student: '09123456780'
   });
+});
+
+test('HTTP: admin user search and access-level updates use the agreed paths', async () => {
+  const h = harness();
+  await h.client.adminSearchUsers('0912', 40);
+  await h.client.adminSetUserRole({ id: '42', phone: '+989123456789' }, 'advisor');
+
+  assert.deepStrictEqual(h.calls.map((call) => call.url.replace('https://sql.example.test', '')), [
+    '/api/admin/users?q=0912&limit=40',
+    '/api/admin/users/role'
+  ]);
+  assert.strictEqual(h.calls[0].init.method, 'GET');
+  assert.strictEqual(h.calls[1].init.method, 'POST');
+  assert.deepStrictEqual(JSON.parse(h.calls[1].init.body), { role: 'advisor', userId: '42' });
+
+  const auth = fs.readFileSync(path.join(ROOT, 'server/src/auth.js'), 'utf8');
+  assert.ok(auth.includes("router.get('/api/admin/users', authenticate, requireRole('admin')"));
+  assert.ok(auth.includes("router.post('/api/admin/users/role', authenticate, requireRole('admin')"));
 });
 
 test('HTTP: account data deletion uses a dedicated authenticated endpoint', async () => {

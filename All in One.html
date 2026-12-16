@@ -6,13 +6,6 @@
 <title>مسیر</title>
 <meta name="theme-color" content="#000000">
 <meta name="application-name" content="Masir">
-<script>
-try {
-  if (localStorage.getItem('masir-theme') === 'light') document.documentElement.dataset.theme = 'light';
-} catch (error) {
-  console.warn('[theme] Could not restore the saved theme:', error);
-}
-</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
@@ -20,7 +13,6 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Masir">
-
 
 
 
@@ -6001,6 +5993,34 @@ input.ex-subj{
   margin-top:7px;color:#aab3ca;font-size:10.5px;line-height:1.7;
   min-height:16px;
 }
+.app-update-notice{
+  position:fixed;z-index:2000;top:max(14px,env(safe-area-inset-top));
+  left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:12px;
+  width:min(560px,calc(100vw - 24px));padding:13px;
+  border:1px solid rgba(124,92,255,.42);border-radius:16px;
+  background:linear-gradient(135deg,rgba(24,30,61,.98),rgba(17,22,44,.98));
+  box-shadow:0 18px 48px rgba(0,0,0,.4),0 0 24px rgba(124,92,255,.14);
+  color:#eef0ff;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+.app-update-notice[hidden]{display:none}
+.app-update-notice-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.app-update-notice-copy b{font-size:12px;font-weight:900}
+.app-update-notice-copy span{color:#aab3ca;font-size:10px;line-height:1.6}
+.app-update-action{
+  flex:0 0 auto;padding:9px 12px;border:0;border-radius:10px;
+  background:linear-gradient(135deg,#7c5cff,#5b8bff);color:#fff;
+  font:inherit;font-size:10px;font-weight:900;cursor:pointer;
+}
+.app-update-action:disabled{opacity:.65;cursor:wait}
+.app-update-dismiss{
+  flex:0 0 28px;width:28px;height:28px;padding:0;
+  border:1px solid rgba(255,255,255,.1);border-radius:9px;
+  background:rgba(255,255,255,.05);color:#aab3ca;
+  font:inherit;font-size:18px;line-height:1;cursor:pointer;
+}
+#appUpdateStatus[data-state="error"],#appUpdateStatus[data-state="offline"]{color:#fda4af}
+#appUpdateStatus[data-state="available"],#appUpdateStatus[data-state="current"]{color:#6ee7b7}
 @media(max-width:520px){
   .sync-progress{padding:11px 12px}
 }
@@ -7421,6 +7441,19 @@ input.cell-test-input{font-size:12px;padding:7px;text-align:center}
 }
 .auth-link-row b{color:#e8ecff;font-size:11.5px;text-align:left}
 .auth-link-row small{grid-column:1/-1;color:#69748e;font-size:9.5px;font-weight:700}
+
+.auth-user-row{
+  display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;
+  padding:11px 12px;margin-bottom:7px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03);
+}
+.auth-user-meta{display:grid;gap:2px;min-width:0}
+.auth-user-meta b{color:#e8ecff;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auth-user-meta small{color:#8d97ad;font-size:10px;text-align:left}
+.auth-user-meta span{color:#69748e;font-size:9.5px;font-weight:700}
+.auth-user-edit{display:flex;align-items:center;gap:6px}
+.auth-user-edit .auth-input{min-width:104px;padding:8px 9px;font-size:10.5px}
+.auth-role-save{padding:8px 10px;font-size:10px}
 
 @media(min-width:1025px){
   .auth-shell{grid-template-columns:.92fr 1.08fr}
@@ -8945,10 +8978,13 @@ body.focus-open { overflow: hidden; }
 .focus-mini-task b{font-size:11px;color:var(--txt)}
 .focus-mini-task span{font-size:9px;color:var(--muted)}
 #focusMiniTime{font-size:12px;font-weight:800;color:#a7f3d0;font-variant-numeric:tabular-nums}
-#focusMiniResume{
+#focusMiniResume, #focusMiniStop{
   flex:0 0 auto;padding:7px 10px;border:1px solid rgba(52,211,153,.3);
   border-radius:10px;background:rgba(16,185,129,.12);color:#a7f3d0;
   font-family:inherit;font-size:10px;font-weight:700;cursor:pointer;
+}
+#focusMiniStop{
+  border-color:rgba(251,113,133,.35);background:rgba(251,113,133,.12);color:#fecaca;
 }
 
 @keyframes act-pulse {
@@ -9109,559 +9145,6 @@ body.focus-open { overflow: hidden; }
   #focusMode .fm-tests .section-label{margin-bottom:4px}
   #focusMode .trk-summary{padding:4px}
 }
-
-
-/* ===== css/20-theme.css ===== */
-/* ============================================================
-   LIGHT THEME — dark remains the default when no theme is selected
-   ============================================================ */
-:root[data-theme="light"] {
-  color-scheme: light;
-  --card: #f6f4ff;
-  --stroke: #d9d4f0;
-  --txt: #292844;
-  --muted: #686783;
-  --acc: #6848d8;
-  --acc2: #087f9d;
-  --r: 18px;
-}
-
-:root[data-theme="light"] body {
-  color: #292844;
-  background: #e9eaf5;
-}
-:root[data-theme="light"] body::before {
-  background:
-    radial-gradient(900px 620px at 88% -8%, rgba(124,92,255,.20), transparent 62%),
-    radial-gradient(760px 520px at 6% 108%, rgba(34,160,190,.14), transparent 62%);
-}
-:root[data-theme="light"] body::after {
-  background-image: radial-gradient(rgba(91,74,157,.12) 1px, transparent 1px);
-  opacity: .3;
-}
-:root[data-theme="light"] #storageLoading {
-  background: #e9eaf5;
-  color: #34415b;
-}
-:root[data-theme="light"] * {
-  scrollbar-color: rgba(104,72,232,.4) rgba(35,52,80,.06);
-}
-:root[data-theme="light"] ::-webkit-scrollbar-track { background: rgba(35,52,80,.05); }
-
-:root[data-theme="light"] .card,
-:root[data-theme="light"] .settings-link,
-:root[data-theme="light"] .act-panel,
-:root[data-theme="light"] .activity-recent-card {
-  color: var(--txt);
-  background-color: #f1eff9;
-  border-color: var(--stroke);
-  box-shadow: 0 10px 28px -22px rgba(49,39,103,.32);
-}
-:root[data-theme="light"] .hero,
-:root[data-theme="light"] .act-board-hero,
-:root[data-theme="light"] .profile-card {
-  background: linear-gradient(135deg, #eee9ff 0%, #f5f4fc 58%, #e8f6f8 100%);
-  border-color: #d2c9f2;
-}
-:root[data-theme="light"] .topbar,
-:root[data-theme="light"] .nav {
-  color: var(--txt);
-  background: rgba(241,238,250,.96);
-  border-color: #d9d4f0;
-  box-shadow: 0 10px 30px -20px rgba(49,39,103,.34);
-}
-:root[data-theme="light"] .wr-overlay {
-  background: radial-gradient(900px 620px at 88% -8%, rgba(124,92,255,.16), transparent 62%), #e9eaf5;
-}
-:root[data-theme="light"] .wr-top {
-  background: rgba(233,234,245,.96);
-}
-:root[data-theme="light"] #settingsOverlay,
-:root[data-theme="light"] #examCompareOverlay {
-  background: transparent;
-}
-:root[data-theme="light"] #settingsOverlay .wr-top,
-:root[data-theme="light"] #gaOverlay .wr-top {
-  border-color: #d9d4f0;
-  box-shadow: 0 12px 30px -26px rgba(49,39,103,.32);
-}
-:root[data-theme="light"] .modal {
-  color: var(--txt);
-  background: linear-gradient(160deg,#f4f1fc,#e9eaf5);
-  border-color: #d9d4f0;
-}
-:root[data-theme="light"] .modal-backdrop { background: rgba(25,34,53,.42); }
-
-:root[data-theme="light"] .nav-btn { color: #68758d; }
-:root[data-theme="light"] .nav-btn.active {
-  color: #5538d0;
-  background: #eeeaff;
-  border-color: #dcd5ff;
-  box-shadow: none;
-}
-:root[data-theme="light"] .brand-title,
-:root[data-theme="light"] .card-title,
-:root[data-theme="light"] .page-title,
-:root[data-theme="light"] .wr-title,
-:root[data-theme="light"] .set-link-copy b,
-:root[data-theme="light"] .settings-page-head .page-title,
-:root[data-theme="light"] .profile-display-name,
-:root[data-theme="light"] .account-profile-name,
-:root[data-theme="light"] .abh-title,
-:root[data-theme="light"] .act-sec-head,
-:root[data-theme="light"] .act-tl-row .atl-subj,
-:root[data-theme="light"] .exam-title,
-:root[data-theme="light"] .plan-title,
-:root[data-theme="light"] .ov-title {
-  color: #202b43;
-}
-:root[data-theme="light"] .muted,
-:root[data-theme="light"] .wr-sub,
-:root[data-theme="light"] .set-link-copy small,
-:root[data-theme="light"] .set-link-arrow,
-:root[data-theme="light"] .settings-version,
-:root[data-theme="light"] .profile-summary-meta,
-:root[data-theme="light"] .atl-topic,
-:root[data-theme="light"] .act-sec-head .muted {
-  color: #68758d;
-}
-:root[data-theme="light"] .settings-link .set-link-main,
-:root[data-theme="light"] .settings-link .set-link-copy,
-:root[data-theme="light"] #settingsBody,
-:root[data-theme="light"] .settings-page {
-  color: var(--txt);
-}
-
-:root[data-theme="light"] .input,
-:root[data-theme="light"] select,
-:root[data-theme="light"] input[type="number"],
-:root[data-theme="light"] input[type="text"],
-:root[data-theme="light"] input[type="time"],
-:root[data-theme="light"] input[type="date"],
-:root[data-theme="light"] textarea,
-:root[data-theme="light"] .subj-name,
-:root[data-theme="light"] .profile-field .input,
-:root[data-theme="light"] .aglr-input .input {
-  color: #292844;
-  background-color: #eeedf7;
-  border-color: #d4d0e7;
-}
-:root[data-theme="light"] input::placeholder,
-:root[data-theme="light"] textarea::placeholder,
-:root[data-theme="light"] .profile-field .input::placeholder {
-  color: #8490a6;
-}
-:root[data-theme="light"] select option,
-:root[data-theme="light"] select optgroup {
-  color: #292844;
-  background: #f7f6fc;
-}
-:root[data-theme="light"] input[type="time"],
-:root[data-theme="light"] input[type="date"] { color-scheme: light; }
-:root[data-theme="light"] .time-pair,
-:root[data-theme="light"] .toggle-card,
-:root[data-theme="light"] .seg,
-:root[data-theme="light"] .pie-tab,
-:root[data-theme="light"] .set-page-back,
-:root[data-theme="light"] .icon-btn {
-  color: var(--txt);
-  background-color: #eeedf7;
-  border-color: #d9d4f0;
-}
-:root[data-theme="light"] .seg-btn { color: #68758d; }
-:root[data-theme="light"] .seg-btn.active {
-  color: #4f37bf;
-  background: #e9e5ff;
-}
-:root[data-theme="light"] .btn:not(.primary):not(.danger):not(.exam):not(.gold):not(.phone-save):not(.backup-btn):not(.btn-add),
-:root[data-theme="light"] .file-btn,
-:root[data-theme="light"] .mini-btn:not(.exam):not(.danger):not(.danger-strong):not(.exam-on) {
-  color: #34415b;
-  background-color: #eeedf7;
-  border-color: #d9d4f0;
-}
-:root[data-theme="light"] .btn.session-convert { color: #5538d0; }
-:root[data-theme="light"] .btn.plan-convert { color: #087c62; }
-:root[data-theme="light"] .btn.indigo { color: #4b50b8; }
-:root[data-theme="light"] .btn.cyan,
-:root[data-theme="light"] .btn.cyan-soft { color: #087f98; }
-:root[data-theme="light"] .profile-link-btn { color: #5538d0; }
-
-:root[data-theme="light"] .countdown,
-:root[data-theme="light"] .stat,
-:root[data-theme="light"] .donut::after,
-:root[data-theme="light"] .pie-donut::after,
-:root[data-theme="light"] .wk-h,
-:root[data-theme="light"] .wk-c,
-:root[data-theme="light"] .wk-t,
-:root[data-theme="light"] .act-tl-row,
-:root[data-theme="light"] .act-subj-tile,
-:root[data-theme="light"] .act-timeline-group,
-:root[data-theme="light"] .act-subjects-panel {
-  color: var(--txt);
-  background-color: #eeedf7;
-  border-color: #d9d4f0;
-}
-:root[data-theme="light"] .donut-info,
-:root[data-theme="light"] .pl-name,
-:root[data-theme="light"] .ei-title,
-:root[data-theme="light"] .ei-row,
-:root[data-theme="light"] .ei-row b,
-:root[data-theme="light"] .wk-h b,
-:root[data-theme="light"] .wk-t b,
-:root[data-theme="light"] .wk-c b {
-  color: #34415b;
-}
-:root[data-theme="light"] .week-badge,
-:root[data-theme="light"] .btn.cyan,
-:root[data-theme="light"] .btn.cyan-soft,
-:root[data-theme="light"] .subj-type-label.gen,
-:root[data-theme="light"] .profile-sync-state,
-:root[data-theme="light"] .sync-mini-btn {
-  color: #087f98;
-}
-:root[data-theme="light"] .cd-num {
-  background: linear-gradient(135deg,#5538d0,#087f98);
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-:root[data-theme="light"] .donut-info b,
-:root[data-theme="light"] .ei-chip b {
-  color: #202b43;
-}
-:root[data-theme="light"] .ei-chip {
-  color: #5538d0;
-  background: rgba(104,72,232,.08);
-  border-color: rgba(104,72,232,.20);
-}
-:root[data-theme="light"] .wk-row.wk-sum .wk-n,
-:root[data-theme="light"] .wk-h.today,
-:root[data-theme="light"] .act-tl-row.live .atl-subj {
-  color: #5538d0;
-}
-:root[data-theme="light"] .aglr-label,
-:root[data-theme="light"] .profile-link-btn {
-  color: #5538d0;
-}
-:root[data-theme="light"] .mini-btn:not(.exam):not(.danger):not(.danger-strong):not(.exam-on) {
-  color: #5538d0;
-}
-:root[data-theme="light"] .act-tl-row .atl-time,
-:root[data-theme="light"] .act-tl-row .atl-topic,
-:root[data-theme="light"] .act-subj-tile small,
-:root[data-theme="light"] .wk-tests,
-:root[data-theme="light"] .cwr-label {
-  color: #68758d;
-}
-:root[data-theme="light"] .wk-h.today { color: #5538d0; background: #e9e5ff; }
-:root[data-theme="light"] .wk-row.wk-sum .wk-c { background: #eeeaff; }
-:root[data-theme="light"] .wk-t { background: #eeeaff; }
-:root[data-theme="light"] .ei-track,
-:root[data-theme="light"] .progress { background: #e4e9f2; }
-:root[data-theme="light"] .profile-summary-meta { color: #68758d; }
-:root[data-theme="light"] .subj-row { border-color: #e5eaf2; }
-:root[data-theme="light"] .subj-order-handle { color: #68758d; background: #f0f3f9; border-color: #dce4f0; }
-:root[data-theme="light"] .subject-group-label,
-:root[data-theme="light"] .aglr-unit { color: #68758d; }
-
-.theme-settings-card { padding: 14px; }
-.theme-settings-heading { display: flex; align-items: center; gap: 10px; }
-.theme-choice-group { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; margin-top: 12px; }
-.theme-choice {
-  min-width: 0; min-height: 70px; display: grid; grid-template-columns: 38px 1fr 18px;
-  align-items: center; gap: 9px; padding: 10px;
-  border: 1px solid var(--stroke); border-radius: 14px;
-  background: rgba(255,255,255,.035); color: var(--txt);
-  font: inherit; font-size: 12px; font-weight: 800; text-align: right; cursor: pointer;
-  transition: border-color .18s, background .18s, box-shadow .18s;
-}
-.theme-choice[aria-pressed="true"] {
-  border-color: rgba(124,92,255,.66); background: rgba(124,92,255,.10);
-  box-shadow: 0 0 0 2px rgba(124,92,255,.08);
-}
-.theme-choice-preview {
-  width: 38px; height: 38px; display: flex; flex-direction: column; gap: 3px;
-  padding: 7px; border: 1px solid rgba(255,255,255,.18); border-radius: 10px;
-}
-.theme-preview-dark { background: #10172b; }
-.theme-preview-light { background: #f2f5fb; border-color: #d4ddeb; }
-.theme-choice-preview i { height: 4px; display: block; border-radius: 4px; background: #7c5cff; }
-.theme-choice-preview i:nth-child(2) { width: 70%; background: #8d98ad; }
-.theme-choice-preview i:nth-child(3) { width: 85%; background: #22d3ee; }
-.theme-choice-check { color: #6848e8; opacity: 0; }
-.theme-choice[aria-pressed="true"] .theme-choice-check { opacity: 1; }
-:root[data-theme="light"] .theme-choice {
-  color: #34415b; background: #eeedf7; border-color: #dce4f0;
-}
-:root[data-theme="light"] .theme-choice[aria-pressed="true"] {
-  color: #4f37bf; background: #f0edff; border-color: #b8aaff;
-}
-
-/* Softer nested surfaces keep the brand visible without washing out content. */
-:root[data-theme="light"] .card-title,
-:root[data-theme="light"] .act-sec-head,
-:root[data-theme="light"] .grid-header,
-:root[data-theme="light"] .tg-toolbar .gh-title {
-  color: #4e3b9b;
-}
-:root[data-theme="light"] .theme-settings-card,
-:root[data-theme="light"] .wk-shell,
-:root[data-theme="light"] .act-timeline-group,
-:root[data-theme="light"] .act-subjects-panel {
-  background-color: #ebe9f5;
-  border-color: #ddd7f0;
-}
-:root[data-theme="light"] .wk-chips > div {
-  background: linear-gradient(145deg, #ebe7fb, #eff4f8);
-  border-color: #d7d1eb;
-}
-:root[data-theme="light"] .wk-n {
-  color: #4b466d;
-}
-:root[data-theme="light"] .wk-h,
-:root[data-theme="light"] .wk-c {
-  border: 1px solid #e0ddec;
-  background: #f8f7fc;
-}
-:root[data-theme="light"] .wk-h {
-  background: #e9e6f4;
-  color: #615d7d;
-}
-:root[data-theme="light"] .wk-h b,
-:root[data-theme="light"] .wk-c b,
-:root[data-theme="light"] .wk-t b {
-  color: #302d4d;
-}
-:root[data-theme="light"] .wk-h.today {
-  color: #4d38b2;
-  background: #dcd5fa;
-  border-color: #c5b9f1;
-}
-:root[data-theme="light"] .wk-row.wk-sum .wk-c,
-:root[data-theme="light"] .wk-t {
-  background: #e7e2fa;
-  border-color: #d5ccef;
-}
-:root[data-theme="light"] .wk-row.wk-info .wk-c {
-  background: #f0eff7;
-}
-:root[data-theme="light"] .wk-tests {
-  color: #5b5880;
-}
-
-/* Today's agenda uses a clear rail, state colors, and restrained subject hues. */
-:root[data-theme="light"] .act-tl-row {
-  background: #f3f1fa;
-  border-color: #e0ddec;
-}
-:root[data-theme="light"] .act-tl-row.now {
-  background: #eeeaff;
-  border-color: #c8bdf3;
-}
-:root[data-theme="light"] .act-tl-row.live {
-  background: #e8f5f1;
-  border-color: #b4dfd0;
-}
-:root[data-theme="light"] .act-tl-row.done {
-  background: #f0f3f6;
-}
-:root[data-theme="light"] .atl-rail::before {
-  background: #c9c5d8;
-}
-:root[data-theme="light"] .atl-dot {
-  box-shadow: 0 0 0 3px rgba(104,72,216,.14);
-}
-:root[data-theme="light"] .atl-play {
-  color: #563db6;
-  background: #e9e4fb;
-  border-color: #cfc5f3;
-}
-:root[data-theme="light"] .act-empty-board {
-  border-color: #d2cde1;
-  background: #eeeaf7;
-}
-
-/* Weekly report table: tint sticky columns, headers, totals, and data cells. */
-:root[data-theme="light"] .wr-scroll {
-  border-color: #d8d3e9;
-  background: #efedf7;
-}
-:root[data-theme="light"] .wr-table th,
-:root[data-theme="light"] .wr-table td {
-  border-bottom-color: #e2dfed;
-}
-:root[data-theme="light"] .wr-table thead th {
-  background: #e9e6f4;
-  color: #565371;
-}
-:root[data-theme="light"] .wr-table .subj-col {
-  color: #383451;
-  background: #eeebf7;
-}
-:root[data-theme="light"] .wr-table .total-col {
-  background: #e7f2f5;
-  color: #285d6e;
-}
-:root[data-theme="light"] .wr-table .day-cell {
-  color: #393750;
-}
-:root[data-theme="light"] .wr-table .day-cell.empty {
-  color: #85829a;
-}
-:root[data-theme="light"] .wr-table .text-dim {
-  color: #68657d;
-}
-:root[data-theme="light"] .wr-table .text-indigo,
-:root[data-theme="light"] .wr-table .sleep-entry {
-  color: #5142a0;
-}
-:root[data-theme="light"] .wr-table .text-red,
-:root[data-theme="light"] .wr-table .phone-time {
-  color: #b24b61;
-}
-:root[data-theme="light"] .info-row td {
-  background: #eeecf8;
-  border-top-color: #d6d0ed;
-}
-:root[data-theme="light"] .info-row.phone-row td {
-  background: #f8ecef;
-  border-top-color: #efcdd4;
-}
-:root[data-theme="light"] .totals-row td {
-  background-color: #e5e0f6;
-}
-:root[data-theme="light"] .total-col.sleep {
-  background: #ebe8fa;
-  color: #5848a6;
-}
-:root[data-theme="light"] .total-col.phone {
-  background: #f8e9ed;
-  color: #a94359;
-}
-:root[data-theme="light"] .total-col.other {
-  background: #ecebf2;
-}
-:root[data-theme="light"] .meta-badge.slate {
-  color: #53536c;
-}
-
-/* Planning timelines keep their per-subject colored blocks; only the grid changes. */
-:root[data-theme="light"] .timeline {
-  background: #efedf7;
-  border-color: #d9d5e7;
-}
-:root[data-theme="light"] .tl-row {
-  border-top-color: rgba(91,78,132,.16);
-}
-:root[data-theme="light"] .tl-hour {
-  color: #5f5c79;
-  background: rgba(245,244,250,.94);
-}
-:root[data-theme="light"] .tl-quarter {
-  border-top-color: rgba(91,78,132,.14);
-}
-:root[data-theme="light"] .tl-quarter.q2 {
-  border-top-color: rgba(91,78,132,.22);
-}
-:root[data-theme="light"] .tl-block,
-:root[data-theme="light"] .tg .wv-block {
-  box-shadow: 0 5px 14px -9px rgba(33,28,61,.55);
-}
-:root[data-theme="light"] .tg {
-  background: #efedf7;
-  border-color: #d8d3e8;
-}
-:root[data-theme="light"] .tg-sticky {
-  background: linear-gradient(180deg,#e9e5f5,#e5e2f1);
-  border-bottom-color: #d3cee4;
-  box-shadow: 0 8px 14px -13px rgba(43,35,80,.42);
-}
-:root[data-theme="light"] .tg-cells > *:not(:last-child) {
-  border-left-color: rgba(91,78,132,.14);
-}
-:root[data-theme="light"] .tgd-dow,
-:root[data-theme="light"] .tgd-mon,
-:root[data-theme="light"] .tg .wv-h,
-:root[data-theme="light"] .tg .wv-h-end {
-  color: #686580;
-}
-:root[data-theme="light"] .tgd-num {
-  color: #393650;
-}
-:root[data-theme="light"] .tgd-load {
-  color: #555273;
-  background: #dcd8eb;
-}
-:root[data-theme="light"] .tg-day:hover {
-  background: rgba(104,72,216,.08);
-}
-:root[data-theme="light"] .tg-day.today .tgd-num {
-  color: #fff;
-  background: #168ba2;
-  box-shadow: 0 0 10px rgba(22,139,162,.24);
-}
-:root[data-theme="light"] .tg-day.today .tgd-dow {
-  color: #126d7d;
-}
-:root[data-theme="light"] .tg-day.sel {
-  background: #e3def8;
-}
-:root[data-theme="light"] .tg-res {
-  background: #ece8f8;
-  border-top-color: #ddd7ed;
-}
-:root[data-theme="light"] .tg-res-n b {
-  color: #5944b0;
-}
-:root[data-theme="light"] .tg-res-empty {
-  color: #77738d;
-}
-:root[data-theme="light"] .tg-res-toggle {
-  color: #625e7c;
-}
-:root[data-theme="light"] .tg-col.today {
-  background: linear-gradient(180deg,rgba(8,145,178,.075),rgba(8,145,178,.018));
-}
-:root[data-theme="light"] .tg .tg-col .cell {
-  border-top-color: rgba(91,78,132,.14);
-}
-:root[data-theme="light"] .tg.c1 .tg-col .cell,
-:root[data-theme="light"] .tg.c3 .tg-col .cell {
-  background-image: linear-gradient(to bottom,transparent calc(50% - .5px),rgba(91,78,132,.12) calc(50% - .5px),rgba(91,78,132,.12) calc(50% + .5px),transparent calc(50% + .5px));
-}
-
-@media (max-width: 360px) {
-  .theme-choice { grid-template-columns: 32px 1fr 14px; gap: 6px; padding: 8px; }
-  .theme-choice-preview { width: 32px; height: 34px; padding: 6px; }
-}
-.app-update-notice{
-  position:fixed;z-index:2000;top:max(14px,env(safe-area-inset-top));
-  left:50%;transform:translateX(-50%);
-  display:flex;align-items:center;gap:12px;
-  width:min(560px,calc(100vw - 24px));padding:13px;
-  border:1px solid rgba(124,92,255,.42);border-radius:16px;
-  background:linear-gradient(135deg,rgba(24,30,61,.98),rgba(17,22,44,.98));
-  box-shadow:0 18px 48px rgba(0,0,0,.4),0 0 24px rgba(124,92,255,.14);
-  color:#eef0ff;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-}
-.app-update-notice[hidden]{display:none}
-.app-update-notice-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
-.app-update-notice-copy b{font-size:12px;font-weight:900}
-.app-update-notice-copy span{color:#aab3ca;font-size:10px;line-height:1.6}
-.app-update-action{
-  flex:0 0 auto;padding:9px 12px;border:0;border-radius:10px;
-  background:linear-gradient(135deg,#7c5cff,#5b8bff);color:#fff;
-  font:inherit;font-size:10px;font-weight:900;cursor:pointer;
-}
-.app-update-action:disabled{opacity:.65;cursor:wait}
-.app-update-dismiss{
-  flex:0 0 28px;width:28px;height:28px;padding:0;
-  border:1px solid rgba(255,255,255,.1);border-radius:9px;
-  background:rgba(255,255,255,.05);color:#aab3ca;
-  font:inherit;font-size:18px;line-height:1;cursor:pointer;
-}
-#appUpdateStatus[data-state="error"],#appUpdateStatus[data-state="offline"]{color:#fda4af}
-#appUpdateStatus[data-state="available"],#appUpdateStatus[data-state="current"]{color:#6ee7b7}
 
 </style>
 </head>
@@ -10103,6 +9586,7 @@ body.focus-open { overflow: hidden; }
       <span id="focusMiniTopic">در حال مطالعه</span>
     </div>
     <time id="focusMiniTime" dir="ltr">00:00:00</time>
+    <button type="button" id="focusMiniStop">توقف</button>
     <button type="button" id="focusMiniResume">ادامهٔ تمرکز</button>
   </div>
 
@@ -10153,28 +9637,6 @@ body.focus-open { overflow: hidden; }
             <button type="button" class="profile-link-btn" id="editProfileBtn" title="ویرایش حساب" aria-label="ویرایش حساب">ویرایش حساب</button>
           </div>
         </div>
-
-        <section class="card theme-settings-card" aria-labelledby="themeSettingsTitle">
-          <div class="theme-settings-heading">
-            <span class="set-link-icon" aria-hidden="true">◐</span>
-            <div class="set-link-copy">
-              <b id="themeSettingsTitle">پوستهٔ برنامه</b>
-              <small>ظاهر مسیر را برای این دستگاه انتخاب کن</small>
-            </div>
-          </div>
-          <div class="theme-choice-group" role="group" aria-labelledby="themeSettingsTitle">
-            <button type="button" class="theme-choice" data-theme-choice="dark" aria-pressed="true">
-              <span class="theme-choice-preview theme-preview-dark" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span>تاریک</span>
-              <span class="theme-choice-check" aria-hidden="true">✓</span>
-            </button>
-            <button type="button" class="theme-choice" data-theme-choice="light" aria-pressed="false">
-              <span class="theme-choice-preview theme-preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span>روشن</span>
-              <span class="theme-choice-check" aria-hidden="true">✓</span>
-            </button>
-          </div>
-        </section>
 
         <button type="button" class="card settings-link" data-go="subjects">
           <span class="set-link-icon">🎨</span>
@@ -10419,6 +9881,7 @@ body.focus-open { overflow: hidden; }
 
 
 
+
 <script>
 if ("serviceWorker" in navigator && location.protocol.indexOf('http') === 0) {
   const updateNotice = document.getElementById('appUpdateNotice');
@@ -10427,6 +9890,7 @@ if ("serviceWorker" in navigator && location.protocol.indexOf('http') === 0) {
   let appRegistration = null;
   let watchedRegistration = null;
   let applyingAppUpdate = false;
+
   const setUpdateStatus = (message, state) => {
     if (!updateStatus) return;
     updateStatus.textContent = message;
@@ -10462,8 +9926,11 @@ if ("serviceWorker" in navigator && location.protocol.indexOf('http') === 0) {
       const registration = appRegistration || await navigator.serviceWorker.ready;
       watchRegistration(registration);
       await registration.update();
-      if (registration.waiting && navigator.serviceWorker.controller) announceUpdate();
-      else if (manual) setUpdateStatus('برنامه به‌روز است', 'current');
+      if (registration.waiting && navigator.serviceWorker.controller) {
+        announceUpdate();
+      } else if (manual) {
+        setUpdateStatus('برنامه به‌روز است', 'current');
+      }
       return true;
     } catch (error) {
       console.warn('[app-update] update check failed:', error);
@@ -10471,6 +9938,7 @@ if ("serviceWorker" in navigator && location.protocol.indexOf('http') === 0) {
       return false;
     }
   };
+
   window.masirAppUpdates = { check: () => checkAppUpdate(true) };
   const checkButton = document.getElementById('checkAppUpdateBtn');
   if (checkButton) checkButton.addEventListener('click', () => { void checkAppUpdate(true); });
@@ -10492,6 +9960,7 @@ if ("serviceWorker" in navigator && location.protocol.indexOf('http') === 0) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (applyingAppUpdate) location.reload();
   });
+
   const registerAndCheckUpdate = () => {
     if (!navigator.onLine) return;
     if (appRegistration) {
@@ -10520,6 +9989,30 @@ if ("serviceWorker" in navigator && location.protocol.indexOf('http') === 0) {
 </script>
 
 <script>
+/* ===== js/00-config.js ===== */
+'use strict';
+
+/* ============================================================
+   MASIR DEPLOYMENT CONFIG
+
+   On the Vercel build (https://masir-konkour.vercel.app) the SQL API and
+   WebSocket endpoint live on the Render Web Service, not on the frontend
+   origin. Replace the placeholder below with that service URL, e.g.
+
+       https://masir-sync-server.onrender.com
+
+   Use no trailing slash. The legacy https://masir.ir deployment keeps its
+   same-origin /api setup and is intentionally unaffected by this file.
+   ============================================================ */
+(function () {
+  if (typeof window === 'undefined' || !window) return;
+  const host = String((window.location && window.location.hostname) || '').toLowerCase();
+  if (!/masir-konkour\.vercel\.app$/i.test(host)) return;
+  if (window.MASIR_SQL_API_URL) return;
+  window.MASIR_SQL_API_URL = 'https://REPLACE-WITH-RENDER-WEB-SERVICE.onrender.com';
+})();
+
+
 /* ===== js/00-localstate.js ===== */
 'use strict';
 
@@ -10791,11 +10284,11 @@ function suggestQuestionTypeGroups(types, options) {
 }
 
 /* ---------- FEAT-5: delegated numeric input normalization ----------
-   Numeric fields are text inputs so Persian digits can be typed. Values are
-   normalized to ASCII immediately (1:1), keeping the caret where the user
-   left it. Date inputs are intentionally not matched. */
+   Numeric fields are text inputs so Persian/English digits can be typed.
+   Digits are normalized to Persian glyphs for display (keeping caret stable),
+   while readNum/readInt convert back to numbers for logic/storage. */
 function normalizeNumericInputValue(value, caretStart, caretEnd) {
-  const converted = toEnDigits(value).replace(/٫/g, '.');
+  const converted = toEnDigits(value).replace(/\u066B/g, '.');
   const start = caretStart == null ? converted.length : +caretStart;
   const end = caretEnd == null ? start : +caretEnd;
   let clean = '';
@@ -10803,7 +10296,7 @@ function normalizeNumericInputValue(value, caretStart, caretEnd) {
   let removedBeforeEnd = 0;
   for (let i = 0; i < converted.length; i++) {
     const char = converted[i];
-    if (/[0-9.\-]/.test(char)) clean += char;
+    if (/[0-9.\-]/.test(char)) clean += toFaDigits(char);
     else {
       if (i < start) removedBeforeStart++;
       if (i < end) removedBeforeEnd++;
@@ -10826,9 +10319,106 @@ function handleNumericInput(event) {
   try { input.setSelectionRange(preservedStart, preservedEnd); } catch (_) {}
 }
 
+function readNum(value, fallback=0){
+  const s = toEnDigits(String(value == null ? '' : value)).replace(/[^0-9.\-]/g,'').trim();
+  if(s===''||s==='-'||s==='.'||s==='-.') return fallback;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : fallback;
+}
+function readInt(value, fallback=0){
+  const n = readNum(value, NaN);
+  return Number.isFinite(n) ? Math.trunc(n) : fallback;
+}
+
+/* ---------- Half-space (nim-fasele) support for text inputs ----------
+   Converts space after specific Persian prefixes/particles into ZWNJ (\u200C)
+   so users get نیم‌فاصله naturally while typing. */
+const HALFSPACE_PREFIXES = ['می','نمی','بی','پیش','باز','بر','در','فرو','فرا','هم','نا','غیر','کم','پر'];
+function applyHalfSpace(value){
+  if(!value || value.indexOf(' ') === -1) return value;
+  let out = String(value);
+  // prefix + space + Persian letter => prefix + ZWNJ
+  for(const p of HALFSPACE_PREFIXES){
+    const re = new RegExp('(^|[\\s\\(\\[\\{«"\\u200C])(' + p + ') ', 'g');
+    out = out.replace(re, '$1$2\u200C');
+  }
+  // common verbal suffix patterns: " می کنم" style already covered by prefix rule
+  // "ها " before certain suffixes: "ها ی" / "ها یی" -> "ها‌ی/ها‌یی"
+  out = out.replace(/(\u0647\u0627) (\u06CC\u06CC?)(?=[\s\.\u060C\u061F!\?]|$)/g, '$1\u200C$2');
+  // "تر ین" -> "تر‌ین" (comparative/superlative common typo fix)
+  out = out.replace(/(\u062A\u0631) (\u06CC\u0646)(?=[\s\.\u060C\u061F!\?]|$)/g, '$1\u200C$2');
+  return out;
+}
+function normalizeTextFieldDigits(value){
+  // Convert Latin/Arabic-Indic digits to Persian digits for Persian text inputs.
+  // 1:1 char mapping keeps caret position stable.
+  return String(value == null ? '' : value).replace(/[0-9\u0660-\u0669]/g, (ch) => {
+    if (ch >= '0' && ch <= '9') return FA_DIGITS_MAP[+ch];
+    const code = ch.charCodeAt(0) - 0x0660;
+    return (code >= 0 && code <= 9) ? FA_DIGITS_MAP[code] : ch;
+  });
+}
+
+function handleHalfSpaceInput(event){
+  const input = event && event.target;
+  if(!input) return;
+  const tag = (input.tagName||'').toLowerCase();
+  if(tag !== 'input' && tag !== 'textarea') return;
+  if(tag === 'input'){
+    const type = (input.type||'text').toLowerCase();
+    if(['number','date','time','email','password','url','tel','checkbox','radio','file','range','color','month','week','datetime-local'].includes(type)) return;
+    if(input.classList && input.classList.contains('num-input')) return;
+  }
+  if(input.dir === 'ltr' || input.dataset.noHalfspace === '1' || input.dataset.noFaDigits === '1') return;
+  if(input.readOnly || input.disabled) return;
+  if(typeof input.selectionStart !== 'number') return;
+  const val = input.value;
+  if(!val) return;
+
+  // 1) Normalize digits to Persian for regular Persian text fields.
+  let next = normalizeTextFieldDigits(val);
+  // 2) Apply half-space rules when there are spaces.
+  if(next.indexOf(' ') !== -1) next = applyHalfSpace(next);
+
+  if(next === val) return;
+  const startPos = input.selectionStart;
+  const endPos = input.selectionEnd;
+  input.value = next;
+  try { input.setSelectionRange(startPos, endPos); } catch(_){}
+}
+
+function normalizeAllNumInputs(root){
+  const scope = root && root.querySelectorAll ? root : document;
+  scope.querySelectorAll('.num-input').forEach(input=>{
+    if(!input || typeof input.value !== 'string') return;
+    const v = input.value;
+    if(!v) return;
+    const normalized = normalizeNumericInputValue(v, v.length, v.length);
+    if(normalized.value !== v) input.value = normalized.value;
+  });
+}
+
 if (typeof document !== 'undefined') {
   document.addEventListener('input', handleNumericInput, true);
   document.addEventListener('change', handleNumericInput, true);
+  document.addEventListener('input', handleHalfSpaceInput, true);
+  // Normalize pre-filled numeric inputs (rendered with English digits) to Persian digits.
+  const _normObs = () => normalizeAllNumInputs(document);
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _normObs);
+  else _normObs();
+  new MutationObserver((mutations)=>{
+    for(const m of mutations){
+      if(m.type === 'childList'){
+        m.addedNodes.forEach(node=>{
+          if(!node || node.nodeType!==1) return;
+          if(node.classList && node.classList.contains('num-input')) {
+            const v=node.value; if(v){ const n=normalizeNumericInputValue(v,v.length,v.length); if(n.value!==v) node.value=n.value; }
+          }
+          if(node.querySelectorAll) normalizeAllNumInputs(node);
+        });
+      }
+    }
+  }).observe(document.documentElement, {childList:true, subtree:true});
 }
 
 /* Test/debug hook: harmless in the browser, useful for node-based checks. */
@@ -10836,8 +10426,11 @@ if (typeof globalThis !== 'undefined') {
   globalThis.__masirUtils = {
     toFaDigits, toEnDigits, levenshtein, jaccard,
     normalizeTypeLabel, questionTypeSimilarity, suggestQuestionTypeGroups,
-    normalizeNumericInputValue
+    normalizeNumericInputValue, readNum, readInt, applyHalfSpace
   };
+  globalThis.readNum = readNum;
+  globalThis.readInt = readInt;
+  globalThis.applyHalfSpace = applyHalfSpace;
 }
 
 
@@ -10849,7 +10442,7 @@ if (typeof globalThis !== 'undefined') {
    نسخه ۰.۹.۴ — state.sessions جایگزین plan/reserved
    ============================================================ */
 
-const APP_VERSION = '0.9.501';
+const APP_VERSION = '0.9.504';
 if (typeof window !== 'undefined') window.APP_VERSION = APP_VERSION;
 
 /* ============ JALALI ============ */
@@ -10870,10 +10463,53 @@ const pad2=(n)=>String(n).padStart(2,'0');
 const keyOf=(jy,jm,jd)=>`${jy}/${pad2(jm)}/${pad2(jd)}`;
 const jKey=(j)=>keyOf(j.jy,j.jm,j.jd);
 const parseKey=(k)=>{const p=String(k).split('/').map(Number);return{jy:p[0],jm:p[1],jd:p[2]};};
-const NOW=new Date();
-const TODAY_JDN=g2d(NOW.getFullYear(),NOW.getMonth()+1,NOW.getDate());
-const TODAY_J=d2j(TODAY_JDN);
-const TODAY_KEY=jKey(TODAY_J);
+function calcToday(){
+  const now=new Date();
+  const jdn=g2d(now.getFullYear(),now.getMonth()+1,now.getDate());
+  return {jdn, j:d2j(jdn), key:jKey(d2j(jdn))};
+}
+let _today=calcToday();
+let TODAY_JDN=_today.jdn;
+let TODAY_J=_today.j;
+let TODAY_KEY=_today.key;
+function refreshToday(){
+  const next=calcToday();
+  if(next.jdn===TODAY_JDN) return false;
+  const prevJdn=TODAY_JDN;
+  const prevKey=TODAY_KEY;
+  TODAY_JDN=next.jdn; TODAY_J=next.j; TODAY_KEY=next.key;
+  // Keep "today"-anchored selections following the real day when they were on previous today.
+  try{ if(typeof actSelectedJDN!=='undefined' && actSelectedJDN===prevJdn) actSelectedJDN=TODAY_JDN; }catch(e){}
+  try{ if(typeof dashDay!=='undefined' && dashDay===prevJdn) dashDay=TODAY_JDN; }catch(e){}
+  try{ if(typeof calSelected!=='undefined' && calSelected===prevKey) calSelected=TODAY_KEY; }catch(e){}
+  try{ if(typeof tlSelectedKey!=='undefined' && tlSelectedKey===prevKey) tlSelectedKey=TODAY_KEY; }catch(e){}
+  try{ if(typeof volumeSelectedKey!=='undefined' && volumeSelectedKey===prevKey) volumeSelectedKey=TODAY_KEY; }catch(e){}
+  try{ if(typeof sleepSelectedJDN!=='undefined' && sleepSelectedJDN===prevJdn) sleepSelectedJDN=TODAY_JDN; }catch(e){}
+  try{ if(typeof phoneSelectedJDN!=='undefined' && phoneSelectedJDN===prevJdn) phoneSelectedJDN=TODAY_JDN; }catch(e){}
+  try{ document.dispatchEvent(new CustomEvent('day-changed',{detail:{prevKey,prevJdn,key:TODAY_KEY,jdn:TODAY_JDN}})); }catch(e){}
+  return true;
+}
+function handleDayChanged(){
+  try{ if(typeof renderDashboard==='function') renderDashboard(); }catch(e){}
+  try{ if(typeof renderPlan==='function') renderPlan(); else if(typeof renderPlanCalendar==='function') renderPlanCalendar(); }catch(e){}
+  try{ if(typeof renderTodayBoard==='function') renderTodayBoard(); }catch(e){}
+  try{ if(typeof renderActivityHeader==='function') renderActivityHeader(); }catch(e){}
+  try{ if(typeof renderActivityList==='function') renderActivityList(); }catch(e){}
+  try{ if(typeof renderWeeklyReport==='function') renderWeeklyReport(); }catch(e){}
+  try{ if(typeof updateKonkurCountdown==='function') updateKonkurCountdown(); }catch(e){}
+  try{ if(typeof updateTimerDisplay==='function') updateTimerDisplay(); }catch(e){}
+}
+function scheduleDayRolloverCheck(){
+  const now=new Date();
+  const next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,2);
+  const ms=Math.max(1000, next-now);
+  setTimeout(()=>{ const changed=refreshToday(); if(changed) handleDayChanged(); scheduleDayRolloverCheck(); }, ms);
+}
+if(typeof document!=='undefined'){
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ const changed=refreshToday(); if(changed) handleDayChanged(); } });
+  window.addEventListener('focus',()=>{ const changed=refreshToday(); if(changed) handleDayChanged(); });
+  scheduleDayRolloverCheck();
+}
 /* روز هدف کنکور بر اساس پایهٔ کاربر قابل تنظیم است. مقدار پیشفرض هر پایه
    در DEFAULT_KONKUR_KEYS نگه داشته میشود و کاربر میتواند آنرا در پروفایل
    با سلکتور تاریخ شمسی تغییر دهد. */
@@ -11056,11 +10692,12 @@ function withoutStaticSubjectCurriculum(subject,field){
   if(isFieldManagedGeneralSubject(subject&&subject.name,field)&&subject.type==='general'){
     const result={...subject};
     ['grades','lessonsByGrade','freeLessons','topics'].forEach(key=>delete result[key]);
-    if(subject.name!=='زبان')delete result.lessonSections;
+    if(subject.name!=='ادبیات')delete result.lessonSections;
     return result;
   }
   if(!isFieldManagedSubject(subject))return subject;
   const result={...subject};
+  // Keep user-authored subject data (e.g. questionTypes) in backups.
   ['grades','topics','topicsByField','topicsByFieldVersion','chapterSections','lessonSections'].forEach(key=>delete result[key]);
   return result;
 }
@@ -12499,8 +12136,67 @@ function takeStorageMutations(){
 function restoreStorageMutations(mutations){
   mutations.forEach(mutation=>{
     const key=`${mutation.store}::${mutation.id}`;
-    if(!pendingStorageMutations.has(key))pendingStorageMutations.set(key,mutation);
+    const existing=pendingStorageMutations.get(key);
+    if(!existing){ pendingStorageMutations.set(key,mutation); return; }
+    // Merge with any newer in-memory mutation so failed writes are not lost.
+    if(existing.operation==='delete' || mutation.operation==='delete'){
+      pendingStorageMutations.set(key, existing.operation==='delete' ? existing : mutation);
+      return;
+    }
+    const mergedFields = Array.from(new Set([...(mutation.fields||[]), ...(existing.fields||[])]));
+    const changedAt = Math.max(+mutation.changedAt||0, +existing.changedAt||0) || Date.now();
+    pendingStorageMutations.set(key, { ...mutation, ...existing, operation:'put', fields: mergedFields.length?mergedFields:(existing.fields||mutation.fields), changedAt });
   });
+}
+function clearPendingStorageMutations(){ pendingStorageMutations.clear(); }
+function getInMemoryPendingChanges(limit=500){
+  return [...pendingStorageMutations.values()].slice(0, Math.max(1, limit)).map(m=>({
+    id:`${m.store}::${m.id}`,
+    store:m.store,
+    recordId:m.id,
+    operation:m.operation,
+    changedAt:+m.changedAt||Date.now(),
+    deviceId:m.deviceId||syncDeviceId,
+    revision:m.revision||newSyncRevision(),
+    fields:Array.isArray(m.fields)?m.fields:undefined,
+    payload:m.operation==='delete' ? (m.value!=null?storageMutationRecord(m):undefined) : storageMutationRecord(m)
+  }));
+}
+function clearPersistedPendingChanges(){
+  if(storageMode==='indexeddb'){
+    if(!appStateRepository.database) return Promise.resolve();
+    return new Promise((resolve,reject)=>{
+      const tx=appStateRepository.database.transaction(SYNC_PENDING_STORE,'readwrite');
+      tx.objectStore(SYNC_PENDING_STORE).clear();
+      tx.oncomplete=()=>resolve();
+      tx.onerror=()=>reject(tx.error||new Error('پاک کردن صف همگام‌سازی ناموفق بود'));
+      tx.onabort=()=>reject(tx.error||new Error('پاک کردن صف همگام‌سازی لغو شد'));
+    });
+  }
+  const keys=[];
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(key&&key.startsWith(LOCAL_PENDING_PREFIX)) keys.push(key);
+  }
+  keys.forEach(key=>localStorage.removeItem(key));
+  return Promise.resolve();
+}
+function getPersistedPendingChangeCount(){
+  if(storageMode==='indexeddb'){
+    if(!appStateRepository.database) return Promise.resolve(0);
+    return new Promise((resolve,reject)=>{
+      const tx=appStateRepository.database.transaction(SYNC_PENDING_STORE,'readonly');
+      const req=tx.objectStore(SYNC_PENDING_STORE).count();
+      req.onsuccess=()=>resolve(+req.result||0);
+      req.onerror=()=>reject(req.error||new Error('خواندن تعداد صف همگام‌سازی ناموفق بود'));
+    });
+  }
+  let n=0;
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);
+    if(key&&key.startsWith(LOCAL_PENDING_PREFIX)) n++;
+  }
+  return Promise.resolve(n);
 }
 function save(){
   const mutations=takeStorageMutations();
@@ -12565,13 +12261,23 @@ function applyRemoteChangesNow(puts, deletes, acknowledge){
 
 window.storageSync = {
   pendingChangesProvider: (limit) => {
+    const lim = Math.max(1, +limit || 500);
     if(storageMode==='indexeddb' && !appStateRepository.database){
-      return Promise.reject(new Error('ذخیره‌سازی همگام‌سازی در دسترس نیست'));
+      // Fallback: still expose unsent in-memory mutations (better than hiding them).
+      return Promise.resolve(getInMemoryPendingChanges(lim)).then(sanitizeSyncChanges);
     }
-    return flushStorage().then(() => storageMode==='indexeddb'
-      ? appStateRepository.getPendingChanges(limit)
-      : getLocalPendingChanges(limit)
-    ).then(sanitizeSyncChanges);
+    return flushStorage().catch(() => {}).then(() => storageMode==='indexeddb'
+      ? appStateRepository.getPendingChanges(lim)
+      : getLocalPendingChanges(lim)
+    ).then((persisted)=>{
+      const list = Array.isArray(persisted) ? persisted : [];
+      if(list.length >= lim) return list;
+      const mem = getInMemoryPendingChanges(lim - list.length);
+      // Avoid duplicates by id (prefer persisted record).
+      const seen = new Set(list.map(c=>c && c.id));
+      mem.forEach(m=>{ if(m && !seen.has(m.id)) { list.push(m); seen.add(m.id); } });
+      return list;
+    }).then(sanitizeSyncChanges);
   },
   acknowledger: (acknowledgements) => {
     if(!Array.isArray(acknowledgements) || acknowledgements.some(change => {
@@ -12585,6 +12291,16 @@ window.storageSync = {
     if(storageMode === 'indexeddb') return appStateRepository.acknowledgeChanges(acknowledgements);
     acknowledgeLocalChanges(acknowledgements);
     return Promise.resolve();
+  },
+  clearPendingChanges: async () => {
+    await flushStorage().catch(()=>{});
+    clearPendingStorageMutations();
+    await clearPersistedPendingChanges();
+  },
+  getPendingChangeCount: async () => {
+    await flushStorage().catch(()=>{});
+    const persisted = await getPersistedPendingChangeCount().catch(()=>0);
+    return (+persisted||0) + pendingStorageMutations.size;
   },
   /* اعمال تغییرات دریافتی از سرور بدون ثبت آن‌ها به‌عنوان تغییر محلی.
      اگر برای همان رکورد تغییری در انتظار ارسال باشد، نسخهٔ سرور کنار گذاشته
@@ -12604,7 +12320,8 @@ window.storageSync = {
       ? (appStateRepository.database ? appStateRepository.getPendingChanges(100000) : Promise.resolve([]))
       : Promise.resolve(getLocalPendingChanges(100000));
     return pendingRead.catch(() => []).then(pendingList => {
-      const guarded = new Set((pendingList || [])
+      const inMem = getInMemoryPendingChanges(100000);
+      const guarded = new Set([...(pendingList || []), ...inMem]
         .filter(change => change && change.store && change.recordId != null)
         .map(change => `${change.store}::${change.recordId}`));
       if (!guarded.size) return applyRemoteChangesNow(puts, deletes, acknowledge);
@@ -12745,7 +12462,7 @@ function qStatus(q){return['correct','wrong','blank','pending','excluded'].inclu
 const STATUS_LABEL={correct:'درست',wrong:'غلط',blank:'نزده',pending:'ثبت نشده',excluded:'انتخاب‌نشده'};
 
 function allSubjectsForSelect(){return[...state.subjects.filter(subject=>subject.type==='specialized'||isGeneralSubjectAvailableInField(subject,state.profile.field)),{name:OTHER_SUBJECT,color:subjColor(OTHER_SUBJECT),sessions:0,type:'other'}];}
-function subjectCanHaveTests(name){if(name===OTHER_SUBJECT)return false;const s=state.subjects.find(x=>x.name===name);return s?s.type==='specialized':false;}
+function subjectCanHaveTests(name){if(name===OTHER_SUBJECT)return false;const s=state.subjects.find(x=>x.name===name);return !!s;}
 function subjectSelectOptions(list,selected='',includeOther=true){
   const specialized=list.filter(s=>s.name!==OTHER_SUBJECT&&s.type==='specialized');
   const general=list.filter(s=>s.name!==OTHER_SUBJECT&&s.type!=='specialized');
@@ -13009,25 +12726,27 @@ function createTimePair(container,opts){
   const mEl=container.querySelector('.time-m');
   hEl.addEventListener('keydown',(e)=>{if(e.key==='Enter'){e.preventDefault();mEl.focus();if(mEl.select)mEl.select();}});
   mEl.addEventListener('keydown',(e)=>{if(e.key==='Enter'){e.preventDefault();focusNextFieldAfter(container);}});
-  hEl.addEventListener('input',()=>{const v=hEl.value.replace(/\D/g,'');if(v!==hEl.value)hEl.value=v;if(v.length>=2&&+v<=24){mEl.focus();if(mEl.select)mEl.select();}});
-  mEl.addEventListener('input',()=>{const v=mEl.value.replace(/\D/g,'');if(v!==mEl.value)mEl.value=v;if(v.length>=2&&+v<=59){focusNextFieldAfter(container);}});
+  hEl.addEventListener('input',()=>{const raw=toEnDigits(hEl.value).replace(/\D/g,'');const v=raw.slice(0,2);const fa=toFaDigits(v);if(hEl.value!==fa)hEl.value=fa;if(v.length>=2&&+v<=24){mEl.focus();if(mEl.select)mEl.select();}});
+  mEl.addEventListener('input',()=>{const raw=toEnDigits(mEl.value).replace(/\D/g,'');const v=raw.slice(0,2);const fa=toFaDigits(v);if(mEl.value!==fa)mEl.value=fa;if(v.length>=2&&+v<=59){focusNextFieldAfter(container);}});
+  // Better UX: clicking the pair focuses the hour field; keep caret friendly.
+  container.addEventListener('click',(e)=>{ if(e.target===hEl||e.target===mEl) return; hEl.focus(); if(hEl.select) hEl.select(); });
   hEl.addEventListener('blur',()=>{
-    const v=parseInt(hEl.value,10);
+    const v=readInt(hEl.value,NaN);
     if(isNaN(v)||v<0||v>24){if(hEl.value!=='')hEl.value='';}
-    else if(v===24){hEl.value=24;mEl.value='00';}
-    else hEl.value=v;
+    else if(v===24){hEl.value=toFaDigits('24');mEl.value=toFaDigits('00');}
+    else hEl.value=toFaDigits(String(v));
   });
   mEl.addEventListener('blur',()=>{
-    const hv=parseInt(hEl.value,10);
-    if(hv===24){mEl.value='00';return;}
-    const v=parseInt(mEl.value,10);
+    const hv=readInt(hEl.value,NaN);
+    if(hv===24){mEl.value=toFaDigits('00');return;}
+    const v=readInt(mEl.value,NaN);
     if(isNaN(v)||v<0||v>59){if(mEl.value!=='')mEl.value='';}
-    else mEl.value=pad2(v);
+    else mEl.value=toFaDigits(pad2(v));
   });
   if(opts.onChange){hEl.addEventListener('change',opts.onChange);mEl.addEventListener('change',opts.onChange);hEl.addEventListener('input',opts.onChange);mEl.addEventListener('input',opts.onChange);}
   return {
     get(){
-      const hv=parseInt(hEl.value,10),mv=parseInt(mEl.value,10);
+      const hv=readInt(hEl.value,NaN),mv=readInt(mEl.value,NaN);
       if(isNaN(hv)&&isNaN(mv))return null;
       if(isNaN(hv)||hv<0||hv>24)return null;
       const mm=isNaN(mv)?0:mv;
@@ -13035,7 +12754,7 @@ function createTimePair(container,opts){
       if(hv===24&&mm!==0)return null;
       return hv*60+mm;
     },
-    set(val){if(val==null){hEl.value='';mEl.value='';return;}hEl.value=Math.floor(val/60);mEl.value=pad2(val%60);},
+    set(val){if(val==null){hEl.value='';mEl.value='';return;}hEl.value=toFaDigits(String(Math.floor(val/60)));mEl.value=toFaDigits(pad2(val%60));},
     getHourEl(){return hEl;},getMinuteEl(){return mEl;},focus(){hEl.focus();}
   };
 }
@@ -13206,7 +12925,37 @@ document.querySelectorAll('.nav-btn').forEach((btn)=>{btn.addEventListener('clic
 const modalBackdrop=document.getElementById('modalBackdrop');
 const modalContent=document.getElementById('modalContent');
 function openModal(html){modalContent.innerHTML=html;modalContent.classList.remove('report-modal');modalBackdrop.classList.add('show');document.body.style.overflow='hidden';modalContent.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal);}
-function closeModal(){modalBackdrop.classList.remove('show');modalContent.classList.remove('report-modal');if(currentExamId)document.body.style.overflow='hidden';else document.body.style.overflow='';}
+function closeModal(){
+  modalBackdrop.classList.remove('show');
+  modalContent.classList.remove('report-modal');
+  if(currentExamId)document.body.style.overflow='hidden';else document.body.style.overflow='';
+  if(window.__confirmResolve){ const r=window.__confirmResolve; window.__confirmResolve=null; try{ r(false); }catch(e){} }
+}
+function openConfirmModal(opts){
+  opts = opts || {};
+  const title = opts.title || 'تایید';
+  const message = opts.message || '';
+  const confirmText = opts.confirmText || 'تایید';
+  const cancelText = opts.cancelText || 'انصراف';
+  const danger = !!opts.danger;
+  return new Promise((resolve)=>{
+    openModal(`
+      <div class="modal-head"><div class="card-title">${esc(title)}</div><button class="icon-btn" data-close type="button">✕</button></div>
+      <div class="muted" style="line-height:1.9;font-size:13px;white-space:pre-line">${esc(message)}</div>
+      <div class="row mt-16">
+        <button class="btn ghost" id="appConfirmCancel" type="button">${esc(cancelText)}</button>
+        <button class="btn ${danger?'danger':'primary'}" id="appConfirmOk" type="button">${esc(confirmText)}</button>
+      </div>
+    `);
+    window.__confirmResolve = (v)=>{ resolve(v); };
+    const okBtn=document.getElementById('appConfirmOk');
+    const cancelBtn=document.getElementById('appConfirmCancel');
+    if(cancelBtn) cancelBtn.onclick=()=>{ const r=window.__confirmResolve; window.__confirmResolve=null; closeModal(); if(r) r(false); };
+    if(okBtn) okBtn.onclick=()=>{ const r=window.__confirmResolve; window.__confirmResolve=null; closeModal(); if(r) r(true); };
+    modalContent.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ const r=window.__confirmResolve; window.__confirmResolve=null; closeModal(); if(r) r(false); });
+  });
+}
+
 modalBackdrop.addEventListener('click',(e)=>{if(e.target===modalBackdrop)closeModal();});
 
 /* ============ DATE PICKER ============ */
@@ -13637,7 +13386,7 @@ document.getElementById('dashNextDay').onclick=()=>{if(dashDay>=TODAY_JDN)return
 document.querySelectorAll('.pie-tab').forEach((b)=>{b.addEventListener('click',()=>{currentPie=b.dataset.pie;document.querySelectorAll('.pie-tab').forEach((x)=>x.classList.toggle('active',x===b));renderPie();});});
 document.getElementById('editGoalBtn').onclick=()=>{
   openModal(`<div class="modal-head"><div class="card-title">هدف هفتگی</div><button class="icon-btn" data-close>✕</button></div><label class="lbl mt-0">ساعت</label><input dir="ltr" inputmode="numeric" class="input num-input" type="text" id="goalInput" min="1" max="120" value="${state.settings.goalHours||40}"><div class="row mt-16"><button class="btn ghost" data-close>انصراف</button><button class="btn primary" id="goalSave">ذخیره</button></div>`);
-  document.getElementById('goalSave').onclick=()=>{const v=Math.max(1,Math.min(120,+document.getElementById('goalInput').value||40));state.settings.goalHours=v;save();closeModal();renderDashboard();toast('ذخیره شد ✓');};
+  document.getElementById('goalSave').onclick=()=>{const v=Math.max(1,Math.min(120,readInt(document.getElementById('goalInput').value,40)));state.settings.goalHours=v;save();closeModal();renderDashboard();toast('ذخیره شد ✓');};
 };
 document.getElementById('openExamCompareBtn').onclick=()=>openExamCompare();
 
@@ -17272,7 +17021,7 @@ function openVolumeActivityModal(dayKey, draft) {
     subject,
     day: chosenDay,
     noTime: document.getElementById('vpActNoTime').checked,
-    dur: document.getElementById('vpActDur') ? parseInt(document.getElementById('vpActDur').value, 10) || 60 : null,
+    dur: document.getElementById('vpActDur') ? readInt(document.getElementById('vpActDur').value, 60) || 60 : null,
     start: startTp ? startTp.get() : null,
     end: endTp ? endTp.get() : null
   });
@@ -17314,7 +17063,7 @@ function openVolumeActivityModal(dayKey, draft) {
     if (!title) { toast('نام فعالیت را وارد کن'); return; }
     let s = null, e = null, minutes = 60;
     if (document.getElementById('vpActNoTime').checked) {
-      minutes = Math.max(15, Math.min(720, parseInt(document.getElementById('vpActDur').value, 10) || 60));
+      minutes = Math.max(15, Math.min(720, readInt(document.getElementById('vpActDur').value, 60) || 60));
     } else {
       s = startTp.get(); e = endTp.get();
       if (s == null || e == null || e <= s) { toast('ساعت شروع و پایان معتبر نیستند'); return; }
@@ -17534,7 +17283,7 @@ function openSessionEditor(sid, defaults) {
       id: s.id,
       subject: document.getElementById('seSubject').value,
       topic: document.getElementById('seTopic').value,
-      durMin: parseInt(document.getElementById('seDur').value, 10) || 120,
+      durMin: readInt(document.getElementById('seDur').value, 120) || 120,
       date: s.date,
       startMin: s.startMin,
       examId: s.examId
@@ -17562,7 +17311,7 @@ function openSessionEditor(sid, defaults) {
   document.getElementById('seSave').onclick = () => {
     const subject = document.getElementById('seSubject').value;
     const topic = document.getElementById('seTopic').value.trim();
-    const durMin = Math.max(15, Math.min(720, parseInt(document.getElementById('seDur').value, 10) || 120));
+    const durMin = Math.max(15, Math.min(720, readInt(document.getElementById('seDur').value, 120) || 120));
     let startMin = s.startMin;
     if (window._seStartTp) startMin = window._seStartTp.get();
     if (isEdit) {
@@ -17579,23 +17328,39 @@ function openSessionEditor(sid, defaults) {
   };
 
   if (isEdit) {
-    document.getElementById('seDelete').onclick = () => {
-      if (!confirm('این بازه حذف شود؟')) return;
+    document.getElementById('seDelete').onclick = async () => {
+      const ok = await openConfirmModal({
+        title: 'حذف بلاک',
+        message: 'این بلاک حذف شود؟',
+        confirmText: 'حذف',
+        cancelText: 'انصراف',
+        danger: true
+      });
+      if (!ok) return;
       deleteSession(s.id);
       closeModal();
       window._seStartTp = null;
       renderPlan();
       renderDashboard();
+      if(typeof renderTodayBoard==='function') renderTodayBoard();
       toast('حذف شد');
     };
     const convBtn = document.getElementById('seConvertToActivity');
-    if (convBtn) convBtn.onclick = () => {
-      if (!confirm('این بازه به فعالیت تبدیل شود؟')) return;
+    if (convBtn) convBtn.onclick = async () => {
+      const ok = await openConfirmModal({
+        title: 'تبدیل به فعالیت',
+        message: 'این بلاک به فعالیت ثبت‌شده تبدیل شود؟',
+        confirmText: 'تبدیل کن',
+        cancelText: 'انصراف'
+      });
+      if (!ok) return;
       convertSessionToActivity(s.id);
       closeModal();
       window._seStartTp = null;
       renderPlan();
       renderDashboard();
+      if(typeof renderTodayBoard==='function') renderTodayBoard();
+      if(typeof renderActivityList==='function') renderActivityList();
       toast('به فعالیت تبدیل شد ✓');
     };
   }
@@ -18049,6 +17814,13 @@ function renderFocusMiniBar(){
   if(topic) topic.textContent=actLiveTopic||'در حال مطالعه';
   if(time) time.textContent=document.getElementById('timerDisplay')?.textContent||'00:00:00';
   if(dot) dot.style.background=subjColor(actSubject);
+  const stopBtn=document.getElementById('focusMiniStop');
+  if(stopBtn){
+    const running = typeof timerState!=='undefined' && !!timerState.isRunning;
+    const hasTime = typeof getTotalStudyMs==='function' ? getTotalStudyMs()>0 : false;
+    stopBtn.textContent = running ? 'توقف' : 'شروع';
+    stopBtn.style.display = (running || hasTime) ? '' : 'none';
+  }
 }
 function openFocusMode(){
   const fm=document.getElementById('focusMode');
@@ -18259,6 +18031,13 @@ if(_focusMiniResume) _focusMiniResume.onclick=()=>{
   if(!document.getElementById('view-activity')?.classList.contains('active')) switchView('activity');
   openFocusMode();
 };
+const _focusMiniStop=document.getElementById('focusMiniStop');
+if(_focusMiniStop) _focusMiniStop.onclick=(e)=>{
+  e.preventDefault();
+  e.stopPropagation();
+  if(typeof timerToggle==='function') timerToggle();
+  renderFocusMiniBar();
+};
 renderFocusMiniBar();
 setInterval(renderFocusMiniBar,1000);
 
@@ -18361,7 +18140,7 @@ if(_actTestsToggle)_actTestsToggle.addEventListener('change',(e)=>{document.getE
 
 function updateActPercent(){
   const cEl=document.getElementById('actCorrect'),wEl=document.getElementById('actWrong'),bEl=document.getElementById('actBlank');
-  const c=cEl?+cEl.value||0:0,w=wEl?+wEl.value||0:0,b=bEl?+bEl.value||0:0;
+  const c=cEl?readInt(cEl.value,0):0,w=wEl?readInt(wEl.value,0):0,b=bEl?readInt(bEl.value,0):0;
   const t=c+w+b;const p=t?Math.max(0,Math.round((3*c-w)/(3*t)*100)):0;
   const out=document.getElementById('actPercentLive');
   if(out) out.textContent=fa(p)+'٪';
@@ -18371,10 +18150,10 @@ function updateActDuration(){
   if(!d) return;
   const s=getTimePairValue('actStart');
   const e=getTimePairValue('actEnd');
-  if(s==null||e==null){d.textContent='مدت: —';d.style.color='';return;}
-  if(e>s){d.textContent='مدت: '+hmString(e-s);d.style.color='#22d3ee';}
-  else if(e===s){d.textContent='شروع و پایان برابر';d.style.color='#f43f5e';}
-  else{d.textContent='پایان باید بعد از شروع باشد';d.style.color='#f43f5e';}
+  if(s==null||e==null){d.textContent='مدت: —';d.style.color='#8b94ad';d.classList.remove('is-ok','is-bad');return;}
+  if(e>s){d.textContent='مدت: '+hmString(e-s);d.style.color='#22d3ee';d.classList.add('is-ok');d.classList.remove('is-bad');}
+  else if(e===s){d.textContent='شروع و پایان برابرند';d.style.color='#f43f5e';d.classList.add('is-bad');d.classList.remove('is-ok');}
+  else{d.textContent='پایان باید بعد از شروع باشد';d.style.color='#f43f5e';d.classList.add('is-bad');d.classList.remove('is-ok');}
 }
 
 /* ============ SAVE ACTIVITY (legacy manual form, kept if markup exists) ============ */
@@ -18388,7 +18167,7 @@ if(_actSaveBtn)_actSaveBtn.onclick=()=>{
   if(eMin<=sMin){toast('پایان باید بعد از شروع باشد');return;}
   const topic=document.getElementById('actTopic').value.trim();
   const hasTests=document.getElementById('actTestsToggle').checked&&subjectCanHaveTests(actSubject);
-  const tests=hasTests?{correct:+document.getElementById('actCorrect').value||0,wrong:+document.getElementById('actWrong').value||0,blank:+document.getElementById('actBlank').value||0}:null;
+  const tests=hasTests?{correct:readInt(document.getElementById('actCorrect').value,0),wrong:readInt(document.getElementById('actWrong').value,0),blank:readInt(document.getElementById('actBlank').value,0)}:null;
   state.activities.push({id:uid(),date:dateKey,subject:actSubject,topic,startMin:sMin,endMin:eMin,minutes:eMin-sMin,tests,ts:Date.now()});
   save();
   document.getElementById('actTopic').value='';
@@ -18551,9 +18330,9 @@ function openEditActivityModal(a,onDone,draft){
     </div>
     <div id="eaTestFields" class="mt-12 ${testsEnabled&&canTests?'':'hidden'}">
       <div class="grid3">
-        <input dir="ltr" inputmode="numeric" class="input num-input" id="eaCorrect" type="text" value="${testCounts.correct??''}" placeholder="درست">
-        <input dir="ltr" inputmode="numeric" class="input num-input" id="eaWrong" type="text" value="${testCounts.wrong??''}" placeholder="غلط">
-        <input dir="ltr" inputmode="numeric" class="input num-input" id="eaBlank" type="text" value="${testCounts.blank??''}" placeholder="نزده">
+        <input dir="ltr" inputmode="numeric" class="input num-input" id="eaCorrect" type="text" value="${(testCounts.correct===0||testCounts.correct)?fa(testCounts.correct):''}" placeholder="درست">
+        <input dir="ltr" inputmode="numeric" class="input num-input" id="eaWrong" type="text" value="${(testCounts.wrong===0||testCounts.wrong)?fa(testCounts.wrong):''}" placeholder="غلط">
+        <input dir="ltr" inputmode="numeric" class="input num-input" id="eaBlank" type="text" value="${(testCounts.blank===0||testCounts.blank)?fa(testCounts.blank):''}" placeholder="نزده">
       </div>
     </div>
     <div class="row mt-16">
@@ -18594,7 +18373,7 @@ function openEditActivityModal(a,onDone,draft){
     a.subject=document.getElementById('eaSubject').value;
     a.topic=document.getElementById('eaTopic').value.trim();
     a.startMin=s;a.endMin=e;a.minutes=e-s;
-    if(subjectCanHaveTests(a.subject)&&tgl.checked){a.tests={correct:+document.getElementById('eaCorrect').value||0,wrong:+document.getElementById('eaWrong').value||0,blank:+document.getElementById('eaBlank').value||0};}else a.tests=null;
+    if(subjectCanHaveTests(a.subject)&&tgl.checked){a.tests={correct:readInt(document.getElementById('eaCorrect').value,0),wrong:readInt(document.getElementById('eaWrong').value,0),blank:readInt(document.getElementById('eaBlank').value,0)};}else a.tests=null;
     if(isNew){
       state.activities.push(a);
       actSubject=a.subject;
@@ -18603,9 +18382,15 @@ function openEditActivityModal(a,onDone,draft){
   };
   const deleteBtn=document.getElementById('eaDel');
   if(deleteBtn) deleteBtn.onclick=()=>{state.activities=state.activities.filter(x=>x.id!==a.id);save();closeModal();if(onDone)onDone();if(typeof renderWeeklyReport==='function') renderWeeklyReport();toast('حذف شد');};
-  const convBtn=document.getElementById('eaConvertToSession');
-  if(convBtn)convBtn.onclick=()=>{
-    if(!confirm('این فعالیت به تایم‌بلاک تبدیل شود؟'))return;
+    const convBtn=document.getElementById('eaConvertToSession');
+  if(convBtn)convBtn.onclick=async()=>{
+    const ok = await openConfirmModal({
+      title: 'تبدیل به جلسه برنامه',
+      message: 'این فعالیت به جلسه/بلاک برنامه تبدیل شود؟',
+      confirmText: 'تبدیل کن',
+      cancelText: 'انصراف'
+    });
+    if(!ok) return;
     if(typeof window.convertActivityToSession==='function'){
       window.convertActivityToSession(a.id);
       closeModal();
@@ -18614,7 +18399,7 @@ function openEditActivityModal(a,onDone,draft){
       if(typeof renderActivityList==='function')renderActivityList();
       if(typeof renderDashboard==='function')renderDashboard();
       if(typeof renderWeeklyReport==='function')renderWeeklyReport();
-      toast('به تایم‌بلاک تبدیل شد ✓');
+      toast('به جلسه برنامه تبدیل شد ✓');
     }else{
       toast('تابع تبدیل در دسترس نیست');
     }
@@ -18928,7 +18713,7 @@ function saveTracker(){
 function renderTracker(){
   document.querySelectorAll('.trk-input[data-input]').forEach(inp=>{
     const k=inp.dataset.input;
-    inp.value=trkCounts[k]>0?String(trkCounts[k]):'';
+    inp.value=trkCounts[k]>0?fa(String(trkCounts[k])):'';
   });
   const total=trkCounts.correct+trkCounts.wrong+trkCounts.blank;
   const totalEl=document.getElementById('trkTotal');
@@ -18956,8 +18741,9 @@ document.querySelectorAll('.trk-btn').forEach(btn=>{
 document.querySelectorAll('.trk-input[data-input]').forEach(inp=>{
   inp.oninput=()=>{
     const k=inp.dataset.input;
-    const clean=inp.value.replace(/[^\d]/g,'').slice(0,4);
-    if(clean!==inp.value)inp.value=clean;
+    const clean=toEnDigits(inp.value).replace(/[^0-9]/g,'').slice(0,4);
+    const display=clean?fa(clean):'';
+    if(inp.value!==display) inp.value=display;
     trkCounts[k]=clean?parseInt(clean,10):0;
     saveTracker();renderTracker();
   };
@@ -19562,7 +19348,7 @@ function openNewExamModal(presetDate,draft){
   const box=document.getElementById('neSubjects');
   const topicsBox=document.getElementById('neTopics');
   const readCounts=()=>{
-    box.querySelectorAll('.etp-count').forEach(inp=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
+    box.querySelectorAll('.etp-count').forEach(inp=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,readInt(inp.value,0)));});
   };
   const renderSubjectPicker=()=>{
     const picker=document.getElementById('neSubjectPicker');
@@ -19648,10 +19434,8 @@ function openNewExamModal(presetDate,draft){
     if(!subjectOrder.length){toast('حداقل یک درس برای آزمون انتخاب کن');return;}
     const questions=[];
     subjectOrder.forEach(subject=>{
-      const topics=examTopics[subject]||[];
-      const grade=topics.length===1?topicGrade(subject,topics[0]):'';
       for(let index=0;index<(counts[subject]||0);index++){
-        questions.push({id:uid(),subject,number:questions.length+1,grade,topics:topics.slice(),status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()});
+        questions.push({id:uid(),subject,number:questions.length+1,grade:'',topics:[],status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()});
       }
     });
     if(!questions.length){toast('تعداد سؤال آزمون باید بیشتر از صفر باشد');return;}
@@ -19694,8 +19478,8 @@ function renderExamOverlay(){
   ensureContinuousNumbering(exam);
   const validQs=getSortedQuestions(exam);
   const answered=validQs.filter(isExamQuestionAnswered).length;
-  const eligibleCount=validQs.filter(question=>qStatus(question)!=='excluded').length;
   document.getElementById('examOverlayTitle').textContent=exam.name;
+  const eligibleCount=validQs.filter(question=>qStatus(question)!=='excluded').length;
   const answerLine = eligibleCount>0&&answered>0 ? ` • ${fa(answered)}/${fa(eligibleCount)} • ${analysisPercent(answered,eligibleCount)} پاسخ ثبت شده` : '';
   document.getElementById('examOverlaySub').textContent=`${keyLabel(exam.date)} • ${minToStr(exam.startMin)} تا ${minToStr(exam.endMin)}${answerLine}`;
   document.getElementById('examSettingsBtn').onclick=()=>openExamSettingsModal(exam.id);
@@ -19814,7 +19598,7 @@ function openExamSettingsModal(id,draft){
         return `<button type="button" class="exam-subject-chip ${selected?'on':''}" data-es-subject="${esc(subject.name)}" style="--exam-subject-color:${esc(subject.color)}">${selected?'✓ ':'＋ '}${esc(subject.name)}</button>`;
       }).join('');
       picker.querySelectorAll('[data-es-subject]').forEach(button=>button.onclick=()=>{
-        document.querySelectorAll('.es-count-input').forEach(input=>{currentCounts[input.dataset.subj]=Math.max(0,Math.min(200,+input.value||0));});
+        document.querySelectorAll('.es-count-input').forEach(input=>{currentCounts[input.dataset.subj]=Math.max(0,Math.min(200,readInt(input.value,0)));});
         const subject=button.dataset.esSubject;
         if(subjectOrder.includes(subject))subjectOrder=subjectOrder.filter(name=>name!==subject);
         else subjectOrder.push(subject);
@@ -19843,7 +19627,7 @@ function openExamSettingsModal(id,draft){
   renderExamSettingsFields();
   document.getElementById('esExamDatePicker').onclick=()=>{
     const counts={};
-    document.querySelectorAll('.es-count-input').forEach(inp=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
+    document.querySelectorAll('.es-count-input').forEach(inp=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,readInt(inp.value,0)));});
     const savedDraft={
       name:document.getElementById('esExamName').value,
       dateKey,
@@ -19861,7 +19645,7 @@ function openExamSettingsModal(id,draft){
   document.getElementById('esSave').onclick=()=>{
     if(!subjectOrder.length){toast('حداقل یک درس برای آزمون انتخاب کن');return;}
     const newCounts={};
-    document.querySelectorAll('.es-count-input').forEach(inp=>{newCounts[inp.dataset.subj]=Math.max(0,Math.min(200,+inp.value||0));});
+    document.querySelectorAll('.es-count-input').forEach(inp=>{newCounts[inp.dataset.subj]=Math.max(0,Math.min(200,readInt(inp.value,0)));});
     const orderedQuestions=getSortedQuestions(exam);
     let totalAnsweredToRemove=0;
     subjectChoices.forEach(subject=>{
@@ -19871,11 +19655,8 @@ function openExamSettingsModal(id,draft){
     });
     if(totalAnsweredToRemove>0){if(!confirm(`${fa(totalAnsweredToRemove)} سوال پاسخ‌داده‌شده حذف خواهد شد. ادامه؟`))return;}
     resizeExamQuestionCounts(exam,subjectOrder,newCounts,subjName=>{
-      const topics=exam.topics&&exam.topics[subjName]||[];
-      const grade=topics.length===1?topicGrade(subjName,topics[0]):'';
-      return{id:uid(),subject:subjName,number:0,grade,topics:topics.slice(),status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()};
+      return{id:uid(),subject:subjName,number:0,grade:'',topics:[],status:'pending',errorTypes:[],errorDetails:{},specialTags:[],starred:false,questionText:'',answerText:'',reviewSolvable:null,figureRef:'',note:'',noteHidden:false,ts:Date.now()};
     });
-    renumberExamQuestions(exam);
     exam.name=document.getElementById('esExamName').value.trim()||'آزمون';
     exam.date=dateKey;
     const tp={};
@@ -19920,16 +19701,18 @@ function renderExamSettingsTopics(box,examTopics,subjects=state.subjects.filter(
 function applyExamTopicsToQuestions(exam){
   if(!exam||!Array.isArray(exam.questions))return;
   exam.questions.forEach(question=>{
-    /* FEAT-3: wrong/blank questions keep their own topics; only correct and
-       pending questions are prefilled from the exam topic selection. */
+    /* Wrong/blank questions keep their own topics. For pending/correct, only
+       keep topics that are still inside the exam's topic scope (don't auto-select). */
     const status=qStatus(question);
     if(status==='wrong'||status==='blank')return;
-    const topics=exam.topics&&exam.topics[question.subject];
-    if(!Array.isArray(topics)||!topics.length)return;
-    question.topics=topics.slice();
-    if(topics.length===1){
-      const grade=topicGrade(question.subject,topics[0]);
+    const allowed=new Set((exam.topics&&exam.topics[question.subject])||[]);
+    if(!allowed.size) return; // no scope defined: leave as-is
+    question.topics=(Array.isArray(question.topics)?question.topics:[]).filter(t=>allowed.has(t));
+    if(question.topics.length===1){
+      const grade=topicGrade(question.subject,question.topics[0]);
       if(grade)question.grade=grade;
+    }else if(question.topics.length===0){
+      // don't force a grade from exam scope; leave unset unless already meaningful
     }
   });
 }
@@ -20069,12 +19852,9 @@ function renderExamInputTab(exam,box){
    chips after an auto-save without touching textareas or the question picker. */
 function noteTopicChipsHTML(exam,q,color){
   const selectedExamTopics=(exam.topics&&exam.topics[q.subject])||[];
-  const gradeTopics=q.grade?getTopics(q.subject,q.grade):[];
-  /* Fall back to the exam's own topic list when the subject has no chapter
-     data for this grade, so the tag selector never loses all topic chips. */
-  const examTopics=q.grade&&gradeTopics.length
-    ?selectedExamTopics.filter(topic=>gradeTopics.includes(topic))
-    :selectedExamTopics;
+  /* Show the exam's selected topic scope as-is. Do NOT narrow by grade here:
+     narrowing hides valid topics from other grades and makes selected tags "disappear". */
+  const examTopics=selectedExamTopics;
   if(!examTopics.length)return'';
   const status=qStatus(q);
   const chips=examTopics.map(t=>{
@@ -20229,8 +20009,10 @@ function noteSpecialChipsHTML(q){
 }
 
 function noteChipSectionsHTML(exam,q,color,keys){
-  const generalChipsHtml=noteGeneralChipsHTML(q);
-  const specialChipsHtml=noteSpecialChipsHTML(q);
+  const st=qStatus(q);
+  const showGeneralTags = (st==='wrong'||st==='blank'); // general tags are mistake reasons
+  const generalChipsHtml=showGeneralTags?noteGeneralChipsHTML(q):'';
+  const specialChipsHtml=noteSpecialChipsHTML(q); // specialized tags can apply regardless
   const blocks={
     topics:noteTopicChipsHTML(exam,q,color),
     types:noteQuestionTypeChipsHTML(q),
@@ -20733,10 +20515,8 @@ function openQuestionNoteEditor(examId,qId){
     const st=s.status;
     const examT=(exam.topics&&exam.topics[q.subject])||[];
     const usingExamTopics=examT.length>0;
-    const gradeTopics=s.grade?getTopics(q.subject,s.grade):[];
-    const topics=usingExamTopics
-      ?(s.grade?examT.filter(topic=>gradeTopics.includes(topic)):examT)
-      :(s.grade?gradeTopics:[]);
+    /* Show the exam's topic scope without grade-narrowing so selected topics never disappear. */
+    const topics=usingExamTopics ? examT : (s.grade?getTopics(q.subject,s.grade):[]);
     const fixedProfileGrade=allowedGrades.length<=1;
     const topicChips=topics.length
       ?`<div class="nc-edit-block"><div class="nc-edit-label">📚 مبحث:</div><div class="nc-edit-chips">${topics.map(topic=>{
@@ -20808,7 +20588,7 @@ function openQuestionNoteEditor(examId,qId){
       ${typeChips}
       ${questionPaperHTML(s,q.id)}
 
-      ${showErrSection?`<label class="lbl mt-14">🏷️ تگ‌های عمومی</label><div class="err-grid" id="qErrorsGeneral">${generalTags.map(generalChipHTML).join('')}</div>`:`<div class="note-correct-hint boxed">${st==='correct'?'✓ سوال درست':'وضعیت را مشخص کن'}</div>`}
+      ${showErrSection?`<label class="lbl mt-14">🏷️ تگ‌های عمومی</label><div class="err-grid" id="qErrorsGeneral">${generalTags.map(generalChipHTML).join('')}</div>`:''}
 
       ${specialTagsForSubject.length > 0 ? `<label class="lbl mt-14">⭐ تگ‌های تخصصی</label><div class="err-grid">${specialTagsForSubject.map(specialChipHTML).join('')}</div>` : ''}
 
@@ -20928,7 +20708,7 @@ function openExamResultsModal(id){
     });
     document.getElementById('exResultMismatchStatus').innerHTML=examResultMismatchHTML(exam,results);
   };
-  const updateTotals=()=>{let c=0,w=0,b=0;document.querySelectorAll('#exResBody .ex-subj').forEach(inp=>{const f=inp.dataset.field;const v=+inp.value||0;if(f==='correct')c+=v;else if(f==='wrong')w+=v;else if(f==='blank')b+=v;});document.getElementById('exTotC').textContent=fa(c);document.getElementById('exTotW').textContent=fa(w);document.getElementById('exTotB').textContent=fa(b);const totalPct=examPctFromCounts(c,w,b,true);const totalPctEl=document.getElementById('exTotPct');if(totalPctEl)totalPctEl.textContent=totalPct==null?'—':fa(Math.round(totalPct))+'٪';updateMismatchWarning();};
+  const updateTotals=()=>{let c=0,w=0,b=0;document.querySelectorAll('#exResBody .ex-subj').forEach(inp=>{const f=inp.dataset.field;const v=readInt(inp.value,0);if(f==='correct')c+=v;else if(f==='wrong')w+=v;else if(f==='blank')b+=v;});document.getElementById('exTotC').textContent=fa(c);document.getElementById('exTotW').textContent=fa(w);document.getElementById('exTotB').textContent=fa(b);const totalPct=examPctFromCounts(c,w,b,true);const totalPctEl=document.getElementById('exTotPct');if(totalPctEl)totalPctEl.textContent=totalPct==null?'—':fa(Math.round(totalPct))+'%';updateMismatchWarning();};
   renderBody();updateTotals();
   document.getElementById('exResSave').onclick=()=>{
     const subjects={};
@@ -22133,11 +21913,11 @@ function bindProgressSlider(inputId, onChange){
   const valueEl = document.getElementById(inputId + 'Value');
   if(!slider) return;
   slider.addEventListener('input', () => {
-    const val = parseInt(slider.value, 10);
+    const val = readInt(slider.value, 0);
     if(valueEl) valueEl.textContent = fa(val) + '٪';
   });
   slider.addEventListener('change', () => {
-    const val = parseInt(slider.value, 10);
+    const val = readInt(slider.value, 0);
     onChange(val);
   });
 }
@@ -22726,31 +22506,6 @@ function openCompactClassEditor(subjectName, i){
 /* ============ PAGED NAVIGATION ============ */
 let settingsPage = 'home';
 
-/* ============ THEME ============ */
-function applyTheme(theme){
-  const selected=theme==='light'?'light':'dark';
-  document.documentElement.dataset.theme=selected;
-  document.documentElement.style.colorScheme=selected;
-  document.querySelectorAll('[data-theme-choice]').forEach(button=>{
-    button.setAttribute('aria-pressed',String(button.dataset.themeChoice===selected));
-  });
-  const themeColor=document.querySelector('meta[name="theme-color"]');
-  if(themeColor)themeColor.content=selected==='light'?'#f3f6fb':'#070b18';
-}
-document.querySelectorAll('[data-theme-choice]').forEach(button=>{
-  button.addEventListener('click',()=>{
-    const theme=button.dataset.themeChoice==='light'?'light':'dark';
-    try{
-      localStorage.setItem('masir-theme',theme);
-    }catch(error){
-      console.error('[theme] Could not save the selected theme:',error);
-      toast('ذخیرهٔ پوسته انجام نشد');
-      return;
-    }
-    applyTheme(theme);
-  });
-});
-
 /* ============ PWA INSTALL ============ */
 let deferredInstallPrompt = null;
 function isStandaloneMode(){
@@ -23248,17 +23003,17 @@ function openSubjectAdvancedModal(name){
 
     const recomputeTotal=()=>{
       let sum=0;
-      document.querySelectorAll('.adv-lessons-input').forEach(inp=>{sum+=Math.max(0,Math.min(200,+inp.value||0));});
+      document.querySelectorAll('.adv-lessons-input').forEach(inp=>{sum+=Math.max(0,Math.min(200,readInt(inp.value,0)));});
       const el=document.getElementById('advTotalLessons');if(el)el.textContent=fa(sum);
     };
     document.querySelectorAll('.adv-lessons-input').forEach(inp=>{inp.oninput=recomputeTotal;});
 
     document.getElementById('advSave').onclick=()=>{
-      s.sessions=Math.max(0,Math.min(200,+document.getElementById('advSessions').value||0));
+      s.sessions=Math.max(0,Math.min(200,readInt(document.getElementById('advSessions').value,0)));
       if(!isLocked){
         const lbg={'دهم':0,'یازدهم':0,'دوازدهم':0};
         const fl={'دهم':[],'یازدهم':[],'دوازدهم':[]};
-        document.querySelectorAll('.adv-lessons-input').forEach(inp=>{lbg[inp.dataset.grade]=Math.max(0,Math.min(200,+inp.value||0));});
+        document.querySelectorAll('.adv-lessons-input').forEach(inp=>{lbg[inp.dataset.grade]=Math.max(0,Math.min(200,readInt(inp.value,0)));});
         document.querySelectorAll('.adv-free-input').forEach(inp=>{
           const grade=inp.dataset.grade;const val=inp.value.trim();
           if(!val){fl[grade]=[];return;}
@@ -23404,8 +23159,8 @@ function openSubjectAdvancedModal(name){
 
     document.getElementById('advSave').onclick=()=>{
       syncDraftFromDOM();
-      const sess=Math.max(0,Math.min(200,+document.getElementById('advSessions').value||0));
-      const q=Math.max(0,Math.min(200,+document.getElementById('advDefaultQ').value||0));
+      const sess=Math.max(0,Math.min(200,readInt(document.getElementById('advSessions').value,0)));
+      const q=Math.max(0,Math.min(200,readInt(document.getElementById('advDefaultQ').value,0)));
       s.sessions=sess;s.defaultQ=q;
       s.questionTypes=draftTypes;s.emphasis=draftEmphasis;s.group=draftGroup;
       if(state.classes[s.name])state.classes[s.name].total=sess;
@@ -23660,7 +23415,7 @@ if(_examEnableToggle) _examEnableToggle.onchange=(ev)=>{
 };
 
 const _examDurationEl = document.getElementById('setExamDuration');
-if(_examDurationEl) _examDurationEl.onchange=(ev)=>{state.settings.examDuration=Math.max(0.5,Math.min(6,+ev.target.value||3));save();};
+if(_examDurationEl) _examDurationEl.onchange=(ev)=>{state.settings.examDuration=Math.max(0.5,Math.min(6,readNum(ev.target.value,3)));save();};
 
 const _examNameEl = document.getElementById('setExamName');
 if(_examNameEl) _examNameEl.onchange=(ev)=>{state.settings.examName=ev.target.value.trim()||'آزمایشی';save();};
@@ -23988,7 +23743,7 @@ function openCellEditor(subjName,dayKey){
       if(s==null||e==null||e<=s){hasError=true;return;}
       const topic=card.querySelector('[data-field="topic"]').value.trim();
       const hasTests=canTests&&card.querySelector('[data-field="hasTests"]').checked;
-      const tests=hasTests?{correct:+card.querySelector('[data-field="correct"]').value||0,wrong:+card.querySelector('[data-field="wrong"]').value||0,blank:+card.querySelector('[data-field="blank"]').value||0}:null;
+      const tests=hasTests?{correct:readInt(card.querySelector('[data-field="correct"]').value,0),wrong:readInt(card.querySelector('[data-field="wrong"]').value,0),blank:readInt(card.querySelector('[data-field="blank"]').value,0)}:null;
       newActs.push({id:cellEditorState.acts[i].id,date:cellEditorState.dayKey,subject:cellEditorState.subjName,topic,startMin:s,endMin:e,minutes:e-s,tests,ts:Date.now()});
     });
     if(hasError){toast('ساعت‌ها معتبر نیستند');return;}
@@ -24026,9 +23781,9 @@ function renderCellEditorBody(){
           <label class="switch"><input type="checkbox" data-field="hasTests" ${hasTests?'checked':''}><span></span></label>
         </div>
         <div data-tests-fields class="grid3 cell-tests-grid ${hasTests?'':'hidden'}">
-          <input dir="ltr" inputmode="numeric" class="input cell-test-input num-input" type="text" data-field="correct" value="${hasTests?act.tests.correct:''}" placeholder="درست">
-          <input dir="ltr" inputmode="numeric" class="input cell-test-input num-input" type="text" data-field="wrong" value="${hasTests?act.tests.wrong:''}" placeholder="غلط">
-          <input dir="ltr" inputmode="numeric" class="input cell-test-input num-input" type="text" data-field="blank" value="${hasTests?act.tests.blank:''}" placeholder="نزده">
+          <input dir="ltr" inputmode="numeric" class="input cell-test-input num-input" type="text" data-field="correct" value="${hasTests?fa(act.tests.correct):''}" placeholder="درست">
+          <input dir="ltr" inputmode="numeric" class="input cell-test-input num-input" type="text" data-field="wrong" value="${hasTests?fa(act.tests.wrong):''}" placeholder="غلط">
+          <input dir="ltr" inputmode="numeric" class="input cell-test-input num-input" type="text" data-field="blank" value="${hasTests?fa(act.tests.blank):''}" placeholder="نزده">
         </div>
       </div>`;
   }).join('');
@@ -24041,7 +23796,12 @@ function renderCellEditorBody(){
       const card=cb.closest('.cell-act-card');
       const idx=+card.dataset.idx;
       syncCellEditorState();
-      cellEditorState.acts[idx].tests=cb.checked?{correct:0,wrong:0,blank:0}:null;
+      const prev = cellEditorState.acts[idx].tests || {};
+      cellEditorState.acts[idx].tests = cb.checked ? {
+        correct: readInt(prev.correct, 0),
+        wrong: readInt(prev.wrong, 0),
+        blank: readInt(prev.blank, 0)
+      } : null;
       renderCellEditorBody();
     };
   });
@@ -24066,9 +23826,9 @@ function syncCellEditorState(){
         const wEl = card.querySelector('[data-field="wrong"]');
         const bEl = card.querySelector('[data-field="blank"]');
         act.tests = {
-          correct: cEl ? (+cEl.value || 0) : 0,
-          wrong: wEl ? (+wEl.value || 0) : 0,
-          blank: bEl ? (+bEl.value || 0) : 0
+          correct: cEl ? readInt(cEl.value,0) : 0,
+          wrong: wEl ? readInt(wEl.value,0) : 0,
+          blank: bEl ? readInt(bEl.value,0) : 0
         };
       } else {
         act.tests = null;
@@ -24786,15 +24546,15 @@ function openUnifiedSaveModal(){
     testFields.classList.toggle('hidden', !initialHasTest);
 
     if(initialHasTest){
-      correctEl.value = trkCounts.correct || '';
-      wrongEl.value = trkCounts.wrong || '';
-      blankEl.value = trkCounts.blank || '';
+      correctEl.value = trkCounts.correct ? fa(trkCounts.correct) : '';
+      wrongEl.value = trkCounts.wrong ? fa(trkCounts.wrong) : '';
+      blankEl.value = trkCounts.blank ? fa(trkCounts.blank) : '';
     }
 
     const updatePct = () => {
-      const c = +correctEl.value || 0;
-      const w = +wrongEl.value || 0;
-      const b = +blankEl.value || 0;
+      const c = readInt(correctEl.value,0);
+      const w = readInt(wrongEl.value,0);
+      const b = readInt(blankEl.value,0);
       const t = c + w + b;
       const pct = t ? Math.max(0, Math.round((3*c - w) / (3*t) * 100)) : 0;
       document.getElementById('umTestPct').innerHTML = `درصد: <b class="text-aqua fs-16">${fa(pct)}٪</b> <span class="text-muted fs-10h">(${fa(t)} تست)</span>`;
@@ -24836,9 +24596,9 @@ function openUnifiedSaveModal(){
 
       let tests = null;
       if(canTest && hasTestToggle.checked){
-        const c = +correctEl.value || 0;
-        const w = +wrongEl.value || 0;
-        const b = +blankEl.value || 0;
+        const c = readInt(correctEl.value,0);
+        const w = readInt(wrongEl.value,0);
+        const b = readInt(blankEl.value,0);
         if(c + w + b > 0){
           tests = { correct: c, wrong: w, blank: b };
         }
@@ -24931,17 +24691,17 @@ function bindTimerUI(){
   const pomBreakEl = document.getElementById('pomBreak');
   const pomRepsEl = document.getElementById('pomReps');
   if(pomWorkEl) pomWorkEl.onchange = () => {
-    const v = Math.max(1, Math.min(180, +pomWorkEl.value || 25));
+    const v = Math.max(1, Math.min(180, readInt(pomWorkEl.value,25)));
     pomWorkEl.value = v;
     if(timerState.pomWork !== v){ timerState.pomWork = v; saveTimerState(); if(!timerState.isRunning) updateTimerDisplay(); }
   };
   if(pomBreakEl) pomBreakEl.onchange = () => {
-    const v = Math.max(1, Math.min(60, +pomBreakEl.value || 5));
+    const v = Math.max(1, Math.min(60, readInt(pomBreakEl.value,5)));
     pomBreakEl.value = v;
     if(timerState.pomBreak !== v){ timerState.pomBreak = v; saveTimerState(); if(!timerState.isRunning) updateTimerDisplay(); }
   };
   if(pomRepsEl) pomRepsEl.onchange = () => {
-    const v = Math.max(1, Math.min(12, +pomRepsEl.value || 4));
+    const v = Math.max(1, Math.min(12, readInt(pomRepsEl.value,4)));
     pomRepsEl.value = v;
     if(timerState.pomReps !== v){ timerState.pomReps = v; saveTimerState(); if(!timerState.isRunning) updateTimerDisplay(); }
   };
@@ -24995,11 +24755,11 @@ if(document.readyState === 'loading'){
    نسخه ۱.۰.۰
    ============================================================ */
 
-const BACKUP_SCHEMA = 11;
+const BACKUP_SCHEMA = 12;
 const BACKUP_APP = 'konkur-unified';
 const BUILTIN_SUBJECT_BACKUP_FIELDS = [
   'color','defaultQ','sessions','errors','specialTags',
-  'lessonRecords','topicRecords','lessonSections'
+  'lessonRecords','topicRecords','lessonSections','questionTypes'
 ];
 
 function isBuiltinBackupSubject(subject){
@@ -25490,10 +25250,15 @@ function defaultSqlBaseUrl() {
 }
 
 function sqlBaseUrl() {
+  /* A deploy-time config always wins over a URL saved by an older build. */
   try {
-    /* On the production domain the SQL API lives behind the same origin at /api.
-       Drop any stale URL saved on an older domain so sync never targets it. */
-    if (!window.MASIR_SQL_API_URL && window.location && /^masir\.ir$/i.test(window.location.hostname || '')) {
+    if (window.MASIR_SQL_API_URL) return normalizeSqlBaseUrl(window.MASIR_SQL_API_URL);
+  } catch (e) {}
+  try {
+    /* On the production domains stale custom URLs must never redirect sync to
+       an old server: masir.ir uses same-origin /api, Vercel uses js/00-config.js. */
+    const hostname = String((window.location && window.location.hostname) || '');
+    if (/^(masir\.ir|masir-konkour\.vercel\.app)$/i.test(hostname)) {
       localStorage.removeItem(SQL_API_URL_KEY);
     }
     const saved = localStorage.getItem(SQL_API_URL_KEY);
@@ -25618,6 +25383,9 @@ function getSqlClient() {
     throw new Error('ماژول ارتباط با سرور بارگذاری نشد.');
   }
   const url = normalizeSqlBaseUrl(sqlBaseUrl());
+  if (/REPLACE-WITH-RENDER-WEB-SERVICE/i.test(url)) {
+    throw new Error('آدرس سرور همگامسازی تنظیم نشده است. در js/00-config.js آدرس سرویس Render را وارد کنید.');
+  }
   if (sqlClient && sqlClientUrl === url) return sqlClient;
   if (sqlClient) {
     try { sqlClient.disconnect(); } catch (e) {}
@@ -25679,9 +25447,18 @@ async function deleteAccountData() {
   return client.deleteAccountData();
 }
 
-function logoutSql() {
+async function logoutSql() {
   stopRealtimePush();
   stopAutoSyncTimers();
+  // Safety: if local unsynced changes exist, upload once before dropping session.
+  try {
+    if (window.storageSync && typeof window.storageSync.getPendingChangeCount === 'function') {
+      const pendingCount = await window.storageSync.getPendingChangeCount();
+      if ((+pendingCount||0) > 0 && isLoggedIn()) {
+        await performUpload({ silent: true }).catch(()=>{});
+      }
+    }
+  } catch (e) {}
   clearSession();
   syncError = null;
   syncNotice = null;
@@ -26274,12 +26051,19 @@ async function performDownload(options) {
         });
         save();
         await flushStorage().catch(() => {});
+        // First sync replaces local state with server snapshot. Clear stale local pending queue
+        // before and after applying snapshot so old local records are not resurrected on upload.
+        if (window.storageSync && typeof window.storageSync.clearPendingChanges === 'function') {
+          await window.storageSync.clearPendingChanges().catch(() => {});
+        }
         replaceTrackedState(normalized, true);
         if (remoteTracker) applyRemoteTracker(remoteTracker);
         if (remoteTimer) applyRemoteTimer(remoteTimer);
         save();
         await flushStorage();
-        await acknowledgeAllPending().catch(() => {});
+        if (window.storageSync && typeof window.storageSync.clearPendingChanges === 'function') {
+          await window.storageSync.clearPendingChanges().catch(() => {});
+        }
       } else {
         save();
         await flushStorage();
@@ -27379,6 +27163,34 @@ readSession();
       });
     }
 
+    /** Find accounts by phone number or display name for admin management. */
+    adminSearchUsers(query, limit) {
+      const q = String(query == null ? '' : query).trim();
+      const parsedLimit = Number(limit);
+      const resolvedLimit = Number.isFinite(parsedLimit) && parsedLimit > 0
+        ? Math.min(100, Math.floor(parsedLimit))
+        : 25;
+      return this._request('/api/admin/users', {
+        method: 'GET',
+        query: { q, limit: resolvedLimit }
+      });
+    }
+
+    /** Change an account's access level. target accepts { id, phone } or a phone string. */
+    adminSetUserRole(target, role) {
+      const value = String(role == null ? '' : role).trim().toLowerCase();
+      if (!value) throw new Error('Access level is required.');
+      const body = { role: value };
+      const id = target && target.id ? String(target.id).trim() : '';
+      if (id) {
+        body.userId = id;
+      } else {
+        const phone = target && typeof target === 'object' ? target.phone : target;
+        body.phone = normalizePhone(phone);
+      }
+      return this._request('/api/admin/users/role', { method: 'POST', body });
+    }
+
     me() {
       return this._request('/api/me', { method: 'GET' });
     }
@@ -27541,6 +27353,9 @@ readSession();
   let errorText = '';
   let advisorCode = '';
   let advisorLinks = [];
+  let adminUsers = [];
+  let adminSearchQuery = '';
+  let adminSearchDone = false;
 
   function sync() {
     return window.sqlSync || window.masirSqlSync || null;
@@ -27623,6 +27438,10 @@ readSession();
     if (!opts.keepAdvisorData) {
       advisorCode = '';
       advisorLinks = [];
+    }
+    if (mode === 'admin') {
+      adminUsers = [];
+      adminSearchDone = false;
     }
     const box = overlay();
     if (!box) return;
@@ -27876,6 +27695,15 @@ readSession();
       </div>`;
   }
 
+  function accessLevelLabel(role) {
+    const labels = {
+      student: 'دانشآموز (سطح ۱)',
+      advisor: 'مشاور (سطح ۳)',
+      admin: 'مدیر (سطح ۲)'
+    };
+    return labels[String(role || '')] || String(role || 'نامشخص');
+  }
+
   function renderAdmin() {
     const createTab = adminTab === 'create';
     return `
@@ -27885,11 +27713,13 @@ readSession();
         <p class="auth-path-hint">مسیر دسترسی: تنظیمات ← ویرایش حساب ← مدیریت کاربران ← ایجاد کاربر</p>
       </div>
       <div class="auth-tabs" role="tablist">
+        <button type="button" role="tab" class="auth-tab ${adminTab === 'users' ? 'active' : ''}" data-auth-admin-tab="users">کاربران و دسترسی</button>
         <button type="button" role="tab" class="auth-tab ${createTab ? 'active' : ''}" data-auth-admin-tab="create">ایجاد کاربر</button>
         <button type="button" role="tab" class="auth-tab ${adminTab === 'reset' ? 'active' : ''}" data-auth-admin-tab="reset">بازنشانی رمز</button>
         <button type="button" role="tab" class="auth-tab ${adminTab === 'link' ? 'active' : ''}" data-auth-admin-tab="link">اتصال مشاور</button>
       </div>
-      ${createTab ? renderAdminCreate() : (adminTab === 'reset' ? renderAdminReset() : renderAdminLink())}
+      ${adminTab === 'users' ? renderAdminUsers()
+        : (createTab ? renderAdminCreate() : (adminTab === 'reset' ? renderAdminReset() : renderAdminLink()))}
       ${feedback()}
       <div class="auth-actions">
         <button type="button" class="auth-link" data-auth-action="close">بستن</button>
@@ -27937,6 +27767,46 @@ readSession();
       <button type="button" class="btn primary auth-submit" data-auth-action="admin-link" ${busy ? 'disabled' : ''}>
         ${busy ? 'در حال اتصال…' : 'اتصال مشاور به دانشآموز'}
       </button>`;
+  }
+
+  function renderAdminUsers() {
+    const rows = adminUsers.length
+      ? adminUsers.map((user) => {
+          const id = escapeHtml(String(user.id || ''));
+          const phone = escapeHtml(String(user.phone || ''));
+          const role = String(user.role || 'student');
+          const options = ['student', 'admin', 'advisor'].map((value) =>
+            `<option value="${value}" ${value === role ? 'selected' : ''}>${accessLevelLabel(value)}</option>`
+          ).join('');
+          return `
+            <div class="auth-user-row">
+              <div class="auth-user-meta">
+                <b>${escapeHtml(user.displayName || 'بدون نام')}</b>
+                <small dir="ltr">${phone}</small>
+                <span>سطح فعلی: ${accessLevelLabel(role)}</span>
+              </div>
+              <div class="auth-user-edit">
+                <select class="input auth-input" id="authRole_${id}" aria-label="سطح دسترسی ${phone}">
+                  ${options}
+                </select>
+                <button type="button" class="btn ghost auth-role-save" data-auth-action="admin-set-role"
+                  data-user-id="${id}" data-phone="${phone}" ${busy ? 'disabled' : ''}>ذخیره</button>
+              </div>
+            </div>`;
+        }).join('')
+      : `<div class="auth-hint">${adminSearchDone ? 'کاربری یافت نشد.' : 'برای جستجو، شماره یا نام کاربر را وارد کنید.'}</div>`;
+
+    return `
+      <div class="auth-field">
+        <label class="auth-label" for="authUserSearch">جستجوی کاربر</label>
+        <input class="input auth-input" id="authUserSearch" type="search" dir="ltr" autocomplete="off"
+          maxlength="80" placeholder="شماره یا نام" value="${escapeHtml(adminSearchQuery)}">
+      </div>
+      <button type="button" class="btn primary auth-submit" data-auth-action="admin-search" ${busy ? 'disabled' : ''}>
+        ${busy ? 'در حال جستجو…' : 'جستجو'}
+      </button>
+      <div class="auth-section-title">نتایج</div>
+      ${rows}`;
   }
 
   function renderAdvisorCode(role) {
@@ -28198,6 +28068,57 @@ readSession();
     }
   }
 
+  async function doAdminSearch() {
+    const client = sync();
+    if (!client || !client.adminSearchUsers) return;
+    adminSearchQuery = valueOf('authUserSearch');
+    if (!adminSearchQuery) {
+      setResult('', 'شماره یا نام کاربر را وارد کنید.');
+      return;
+    }
+    setBusy(true, 'admin-search');
+    notice = '';
+    errorText = '';
+    try {
+      const result = await client.adminSearchUsers(adminSearchQuery, 50);
+      adminUsers = Array.isArray(result && result.users) ? result.users : [];
+      adminSearchDone = true;
+      setResult(`✓ ${adminUsers.length} کاربر یافت شد.`);
+      render();
+    } catch (error) {
+      setResult('', friendlyError(error));
+      render();
+    } finally {
+      busy = false;
+      if (isOpen()) render();
+    }
+  }
+
+  async function doAdminSetRole(button) {
+    const client = sync();
+    if (!client || !client.adminSetUserRole) return;
+    const id = String((button.dataset && button.dataset.userId) || '');
+    const phone = String((button.dataset && button.dataset.phone) || '');
+    const select = id ? document.getElementById(`authRole_${id}`) : null;
+    const role = select ? select.value : '';
+    if (!role) return;
+    setBusy(true, 'admin-set-role');
+    notice = '';
+    errorText = '';
+    try {
+      await client.adminSetUserRole({ id, phone }, role);
+      adminUsers = adminUsers.map((user) => String(user.id) === id ? { ...user, role } : user);
+      setResult('✓ سطح دسترسی کاربر بهروز شد.');
+      render();
+    } catch (error) {
+      setResult('', friendlyError(error));
+      render();
+    } finally {
+      busy = false;
+      if (isOpen()) render();
+    }
+  }
+
   async function refreshAdvisorData() {
     const client = sync();
     if (!client || !client.advisorLinks || !client.isLoggedIn()) return;
@@ -28310,6 +28231,8 @@ readSession();
     if (action === 'admin-create') return void doAdminCreate();
     if (action === 'admin-reset') return void doAdminReset();
     if (action === 'admin-link') return void doAdminLink();
+    if (action === 'admin-search') return void doAdminSearch();
+    if (action === 'admin-set-role') return void doAdminSetRole(button);
     if (action === 'invite-advisor') return void inviteAdvisor();
     if (action === 'accept-advisor') return void acceptAdvisor();
   }
@@ -28506,12 +28429,6 @@ function setupBackExitGuard(){
 }
 
 function init(){
-  try{
-    applyTheme(localStorage.getItem('masir-theme'));
-  }catch(error){
-    console.warn('[theme] Could not restore the selected theme:',error);
-    applyTheme('dark');
-  }
   loadTracker();
   renderActSubjects();
   renderActivityHeader();

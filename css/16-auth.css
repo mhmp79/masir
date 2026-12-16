@@ -243,6 +243,19 @@
 .auth-link-row b{color:#e8ecff;font-size:11.5px;text-align:left}
 .auth-link-row small{grid-column:1/-1;color:#69748e;font-size:9.5px;font-weight:700}
 
+.auth-user-row{
+  display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;
+  padding:11px 12px;margin-bottom:7px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03);
+}
+.auth-user-meta{display:grid;gap:2px;min-width:0}
+.auth-user-meta b{color:#e8ecff;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auth-user-meta small{color:#8d97ad;font-size:10px;text-align:left}
+.auth-user-meta span{color:#69748e;font-size:9.5px;font-weight:700}
+.auth-user-edit{display:flex;align-items:center;gap:6px}
+.auth-user-edit .auth-input{min-width:104px;padding:8px 9px;font-size:10.5px}
+.auth-role-save{padding:8px 10px;font-size:10px}
+
 @media(min-width:1025px){
   .auth-shell{grid-template-columns:.92fr 1.08fr}
   .auth-panel{margin-left:-30px}

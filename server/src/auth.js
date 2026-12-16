@@ -282,6 +282,13 @@ async function setUserPassword(client, columns, id, passwordHash) {
   );
 }
 
+async function setUserRole(client, columns, id, role) {
+  await client.query(
+    `UPDATE users SET ${columns.role} = $1 WHERE ${columns.id} = $2`,
+    [role, String(id)],
+  );
+}
+
 /** Creates OTP-only users without ever overwriting an existing password hash. */
 async function upsertUser(client, phone, columns, options) {
   const opts = options || {};
@@ -751,6 +758,89 @@ router.post('/api/admin/users/reset-password', authenticate, requireRole('admin'
       await setUserPassword(client, columns, row[columns.id], passwordHash);
       return { status: 200, body: { ok: true } };
     });
+    return res.status(outcome.status).json(outcome.body);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/api/admin/users', authenticate, requireRole('admin'), async (req, res, next) => {
+  try {
+    const columns = await userColumns();
+    const search = String((req.query && req.query.q) || '').trim().slice(0, 80);
+    const parsedLimit = Number.parseInt((req.query && req.query.limit) || '25', 10);
+    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(100, parsedLimit) : 25;
+    const params = [];
+    let where = '';
+
+    if (search) {
+      const phone = normalizePhone(search);
+      const pattern = `%${search}%`;
+      if (phone) {
+        params.push(phone);
+        where = `WHERE ${columns.phone} = $1`;
+        if (columns.displayName) {
+          params.push(pattern);
+          where += ` OR ${columns.displayName} ILIKE $2`;
+        }
+      } else {
+        params.push(pattern);
+        where = `WHERE ${columns.phone} ILIKE $1`;
+        if (columns.displayName) {
+          params.push(pattern);
+          where += ` OR ${columns.displayName} ILIKE $2`;
+        }
+      }
+    }
+
+    params.push(limit);
+    const { rows } = await query(
+      `SELECT ${userFieldsFor(columns).join(', ')} FROM users
+        ${where}
+        ORDER BY ${columns.id}::text
+        LIMIT $${params.length}`,
+      params,
+    );
+    return res.json({ users: rows.map((row) => publicUser(row, columns)) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/api/admin/users/role', authenticate, requireRole('admin'), async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const role = String(body.role == null ? '' : body.role).trim().toLowerCase();
+    if (!USER_ROLES.includes(role)) {
+      return res.status(400).json({ ok: false, error: 'role must be student, advisor or admin' });
+    }
+    const columns = await userColumns();
+    const userId = body.userId == null ? '' : String(body.userId).trim();
+    const phone = normalizePhone(body.phone);
+    if (!userId && !phone) {
+      return res.status(400).json({ ok: false, error: 'userId or a valid phone is required' });
+    }
+
+    const outcome = await withTransaction(async (client) => {
+      const row = userId
+        ? await findUser(columns.id, userId, columns, client, true)
+        : await findUser(columns.phone, phone, columns, client, true);
+      if (!row) return { status: 404, body: { ok: false, error: 'user not found' } };
+
+      if (row[columns.role] === 'admin' && role !== 'admin') {
+        const { rows: admins } = await client.query(
+          `SELECT ${columns.id} FROM users WHERE ${columns.role} = 'admin' FOR UPDATE`,
+        );
+        if (admins.length <= 1) {
+          return { status: 400, body: { ok: false, error: 'at least one admin must remain' } };
+        }
+      }
+
+      await setUserRole(client, columns, row[columns.id], role);
+      const updated = { ...row, [columns.role]: role };
+      return { status: 200, body: { user: publicUser(updated, columns) } };
+    });
+
     return res.status(outcome.status).json(outcome.body);
   } catch (error) {
     return next(error);

@@ -452,6 +452,34 @@
       });
     }
 
+    /** Find accounts by phone number or display name for admin management. */
+    adminSearchUsers(query, limit) {
+      const q = String(query == null ? '' : query).trim();
+      const parsedLimit = Number(limit);
+      const resolvedLimit = Number.isFinite(parsedLimit) && parsedLimit > 0
+        ? Math.min(100, Math.floor(parsedLimit))
+        : 25;
+      return this._request('/api/admin/users', {
+        method: 'GET',
+        query: { q, limit: resolvedLimit }
+      });
+    }
+
+    /** Change an account's access level. target accepts { id, phone } or a phone string. */
+    adminSetUserRole(target, role) {
+      const value = String(role == null ? '' : role).trim().toLowerCase();
+      if (!value) throw new Error('Access level is required.');
+      const body = { role: value };
+      const id = target && target.id ? String(target.id).trim() : '';
+      if (id) {
+        body.userId = id;
+      } else {
+        const phone = target && typeof target === 'object' ? target.phone : target;
+        body.phone = normalizePhone(phone);
+      }
+      return this._request('/api/admin/users/role', { method: 'POST', body });
+    }
+
     me() {
       return this._request('/api/me', { method: 'GET' });
     }

@@ -90,10 +90,15 @@ function defaultSqlBaseUrl() {
 }
 
 function sqlBaseUrl() {
+  /* A deploy-time config always wins over a URL saved by an older build. */
   try {
-    /* On the production domain the SQL API lives behind the same origin at /api.
-       Drop any stale URL saved on an older domain so sync never targets it. */
-    if (!window.MASIR_SQL_API_URL && window.location && /^masir\.ir$/i.test(window.location.hostname || '')) {
+    if (window.MASIR_SQL_API_URL) return normalizeSqlBaseUrl(window.MASIR_SQL_API_URL);
+  } catch (e) {}
+  try {
+    /* On the production domains stale custom URLs must never redirect sync to
+       an old server: masir.ir uses same-origin /api, Vercel uses js/00-config.js. */
+    const hostname = String((window.location && window.location.hostname) || '');
+    if (/^(masir\.ir|masir-konkour\.vercel\.app)$/i.test(hostname)) {
       localStorage.removeItem(SQL_API_URL_KEY);
     }
     const saved = localStorage.getItem(SQL_API_URL_KEY);
@@ -218,6 +223,9 @@ function getSqlClient() {
     throw new Error('ماژول ارتباط با سرور بارگذاری نشد.');
   }
   const url = normalizeSqlBaseUrl(sqlBaseUrl());
+  if (/REPLACE-WITH-RENDER-WEB-SERVICE/i.test(url)) {
+    throw new Error('آدرس سرور همگامسازی تنظیم نشده است. در js/00-config.js آدرس سرویس Render را وارد کنید.');
+  }
   if (sqlClient && sqlClientUrl === url) return sqlClient;
   if (sqlClient) {
     try { sqlClient.disconnect(); } catch (e) {}

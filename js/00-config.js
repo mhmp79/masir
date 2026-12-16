@@ -17,5 +17,5 @@
   const host = String((window.location && window.location.hostname) || '').toLowerCase();
   if (!/masir-konkour\.vercel\.app$/i.test(host)) return;
   if (window.MASIR_SQL_API_URL) return;
-  window.MASIR_SQL_API_URL = 'https://REPLACE-WITH-RENDER-WEB-SERVICE.onrender.com';
+  window.MASIR_SQL_API_URL = 'https://masir.onrender.com';
 })();

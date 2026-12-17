@@ -95,12 +95,14 @@ function renderPie(){
 /* ============ EXAM MINI CHART ============ */
 function renderExamDashChart(){
   const card=document.getElementById('examDashCard');if(!card)return;
-  const exams=state.exams.filter((e)=>e.hasResults&&(e.totalTaraz!=null||(e.subjects&&Object.keys(e.subjects).length))).sort((a,b)=>jdnFromKey(a.date)-jdnFromKey(b.date));
+  /* Topical exams never have taraz/rank, so they must not create fake zero
+     points in the taraz trend chart. */
+  const exams=state.exams.filter((e)=>e.kind!=='topical'&&e.hasResults&&e.totalTaraz!=null&&Number.isFinite(+e.totalTaraz)).sort((a,b)=>jdnFromKey(a.date)-jdnFromKey(b.date));
   if(!state.settings.examsEnabled||!exams.length){card.classList.add('hidden');return;}
   card.classList.remove('hidden');
   const box=document.getElementById('examMiniChart');
   const W=340,H=180,padX=54,padTop=34,padBot=68;
-  const vals=exams.map((e)=>+e.totalTaraz||0);
+  const vals=exams.map((e)=>+e.totalTaraz);
   const minV=Math.min(...vals);const maxV=Math.max(...vals);
   const range=Math.max(600,maxV-minV);
   const lo=Math.max(0,minV-range*0.2);const hi=maxV+range*0.2;
@@ -111,15 +113,15 @@ function renderExamDashChart(){
   const Y=(v)=>H-padBot-((v-lo)/(hi-lo))*(H-padTop-padBot);
   let grid='';
   for(let i=0;i<=3;i++){const gy=padTop+i*(H-padTop-padBot)/3;const gv=Math.round(hi-i*(hi-lo)/3);grid+=`<line x1="${padX-6}" y1="${gy}" x2="${W-padX+6}" y2="${gy}" stroke="rgba(255,255,255,.06)" stroke-dasharray="3 5"/>`;grid+=`<text x="${padX-8}" y="${gy+3}" text-anchor="end" font-size="8" font-family="Vazirmatn,Tahoma" fill="#8b94ad">${fa(gv)}</text>`;}
-  const pts=exams.map((e,i)=>`${X(i).toFixed(1)},${Y(+e.totalTaraz||0).toFixed(1)}`).join(' ');
+  const pts=exams.map((e,i)=>`${X(i).toFixed(1)},${Y(+e.totalTaraz).toFixed(1)}`).join(' ');
   let dots='',labels='';
   exams.forEach((e,i)=>{
-    const cx=X(i),cy=Y(+e.totalTaraz||0);
+    const cx=X(i),cy=Y(+e.totalTaraz);
     dots+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#0b1022" stroke="#eab308" stroke-width="2.2"/>`;
     const anchor=i===0?'start':i===exams.length-1?'end':'middle';
     const vx=i===0?cx+2:i===exams.length-1?cx-2:cx;
     const vy=cy-(i%2===0?11:20);
-    dots+=`<text x="${vx.toFixed(1)}" y="${vy.toFixed(1)}" text-anchor="${anchor}" font-size="8" font-family="Vazirmatn,Tahoma" font-weight="700" fill="#fcd34d">${fa(+e.totalTaraz||0)}</text>`;
+    dots+=`<text x="${vx.toFixed(1)}" y="${vy.toFixed(1)}" text-anchor="${anchor}" font-size="8" font-family="Vazirmatn,Tahoma" font-weight="700" fill="#fcd34d">${fa(+e.totalTaraz)}</text>`;
     const jd=parseKey(e.date);const ly=H-26-(i%2)*16;
     labels+=`<text x="${cx.toFixed(1)}" y="${ly}" text-anchor="middle" font-size="8" font-family="Vazirmatn,Tahoma" fill="#8b94ad">${fa(jd.jd)} ${MONTHS[jd.jm-1].slice(0,4)}</text>`;
   });
@@ -196,10 +198,10 @@ function collectDashboardSnapshot(){
   const subjectRows=pieData.map((x)=>({name:x.name,color:x.color,value:x.value,pct:pieTotal?Math.round(x.value/pieTotal*100):0}));
 
   const exams=state.exams
-    .filter((e)=>e.hasResults&&(e.totalTaraz!=null||(e.subjects&&Object.keys(e.subjects).length)))
+    .filter((e)=>e.kind!=='topical'&&e.hasResults&&e.totalTaraz!=null&&Number.isFinite(+e.totalTaraz))
     .sort((a,b)=>jdnFromKey(a.date)-jdnFromKey(b.date))
     .slice(-6)
-    .map((e)=>{const jd=parseKey(e.date);return {label:`${fa(jd.jd)} ${MONTHS[jd.jm-1].slice(0,4)}`,taraz:+e.totalTaraz||0};});
+    .map((e)=>{const jd=parseKey(e.date);return {label:`${fa(jd.jd)} ${MONTHS[jd.jm-1].slice(0,4)}`,taraz:+e.totalTaraz};});
   let tags=[];
   try{
     const insight=typeof examInsights==='function'?examInsights():{tags:[]};

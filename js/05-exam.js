@@ -278,7 +278,19 @@ function syncExamResultsFromAnswers(exam){
   });
   exam.subjects=Object.keys(subjects).length?subjects:null;
   exam.hasResults=Object.keys(subjects).length>0;
-  if(exam.kind!=='topical')exam.includedSubjects=state.subjects.filter(subject=>subject.type==='specialized').map(subject=>subject.name);
+  if(exam.kind!=='topical'){
+    exam.includedSubjects=state.subjects.filter(subject=>subject.type==='specialized').map(subject=>subject.name);
+  }else{
+    /* Keep the topical subject scope in sync with its own questions/answers.
+       A stale or empty scope would otherwise hide the answer sheet and notes. */
+    const scope=examSubjectNames(exam);
+    const ordered=Array.isArray(exam.subjectOrder)?exam.subjectOrder.filter(name=>scope.includes(name)):[];
+    exam.includedSubjects=[...ordered,...scope.filter(name=>!ordered.includes(name))];
+    exam.subjectOrder=exam.includedSubjects.slice();
+    /* Topical exams never carry taraz/rank, even if old data had them. */
+    exam.totalTaraz=null;exam.participants=null;
+    exam.rankCountry=null;exam.rankRegion=null;exam.rank=null;
+  }
   if(exam.hasResults)exam.resultsSource='answers';
   else delete exam.resultsSource;
 }
@@ -2294,6 +2306,9 @@ function getExamChartData(){
     .filter((e)=>e.hasResults&&(e.totalTaraz!=null||(e.subjects&&Object.keys(e.subjects).length)))
     .sort((a,b)=>jdnFromKey(a.date)-jdnFromKey(b.date));
 }
+function examsWithTaraz(exams){
+  return exams.filter(e=>e.kind!=='topical'&&e.totalTaraz!=null&&Number.isFinite(+e.totalTaraz));
+}
 
 function setCompareChrome(open){
   const app=document.querySelector('.app');
@@ -2336,17 +2351,28 @@ function renderExamCompare(){
   const exams=getExamChartData();
   const body=document.getElementById('examCompareBody');
   if(!exams.length){body.innerHTML=`<div class="exam-empty-state"><b>هنوز نتیجه‌ای ثبت نکردی</b></div>`;return;}
-  const totalTarazs=exams.map((e)=>+e.totalTaraz||0);
-  const firstTaraz=totalTarazs[0];const lastTaraz=totalTarazs[totalTarazs.length-1];const delta=lastTaraz-firstTaraz;
+  const tarazExams=examsWithTaraz(exams);
+  const hasTaraz=tarazExams.length>0;
+  const percentValues=exams.map(e=>examTotals(e).pctNeg).filter(v=>v!=null);
+  const firstValue=hasTaraz?+tarazExams[0].totalTaraz:(percentValues[0]??null);
+  const lastValue=hasTaraz?+tarazExams[tarazExams.length-1].totalTaraz:(percentValues[percentValues.length-1]??null);
+  const delta=firstValue==null||lastValue==null?null:lastValue-firstValue;
+  const plainValue=(value)=>value==null?'—':`${value<0?'-':''}${fa(Math.round(Math.abs(value)))}${hasTaraz?'':'٪'}`;
+  const progressValue=(value)=>value==null?'—':`${value<0?'-':value>0?'+':''}${fa(Math.round(Math.abs(value)))}${hasTaraz?'':'٪'}`;
+  const stats=hasTaraz
+    ?[['تراز اول',plainValue(firstValue),'text-soft'],['تراز آخر',plainValue(lastValue),'text-amber'],['پیشرفت',progressValue(delta),delta>0?'text-ok':delta<0?'text-rose':'']]
+    :[['درصد اول',plainValue(firstValue),'text-soft'],['درصد آخر',plainValue(lastValue),'text-amber'],['پیشرفت',progressValue(delta),delta>0?'text-ok':delta<0?'text-rose':'']];
+  const charts=hasTaraz
+    ?`<div class="exam-compare-chart"><div class="card-title">📈 تراز کل</div><div class="exam-compare-chart-frame">${renderExamTotalChartSVG(tarazExams)}</div></div>
+      <div class="exam-compare-chart"><div class="card-title">📊 تراز دروس</div><div class="exam-compare-chart-frame">${renderExamAllSubjectsChartSVG(tarazExams)}</div></div>`
+    :`<div class="exam-compare-chart"><div class="card-title">📈 درصد کل</div><div class="exam-compare-chart-frame">${renderExamPercentChartSVG(exams)}</div></div>`;
   body.innerHTML=`
-    <div class="exam-compare-toolbar"><div><b>روند آزمون‌ها</b><span>تغییرات تراز کل و هر درس را کنار هم ببین</span></div><button class="btn" id="exportExamCompareImage">🖼 خروجی تصویری</button></div>
+    <div class="exam-compare-toolbar"><div><b>روند آزمون‌ها</b><span>${hasTaraz?'تغییرات تراز کل و هر درس را کنار هم ببین':'درصدها و تعداد پاسخ‌های آزمون‌های مبحثی را کنار هم ببین'}</span></div><button class="btn" id="exportExamCompareImage">🖼 خروجی تصویری</button></div>
     <div class="exam-compare-layout">
       <div class="exam-compare-main">
         <div class="card exam-compare-summary exam-compare-stats">
           <div class="exam-progress cols-3">
-            <div><span>تراز اول</span><b class="text-soft">${fa(Math.round(firstTaraz))}</b></div>
-            <div><span>تراز آخر</span><b class="text-amber">${fa(Math.round(lastTaraz))}</b></div>
-            <div><span>پیشرفت</span><b style="color:${delta>0?'#6ee7b7':delta<0?'#fda4af':'#cbd3e8'}">${delta>0?'+':''}${fa(Math.round(Math.abs(delta)))}</b></div>
+            ${stats.map(([label,value,color])=>`<div><span>${label}</span><b class="${color}">${value}</b></div>`).join('')}
           </div>
         </div>
         <div class="exam-compare-section-title"><b>📋 جزئیات هر آزمون</b><span>درصدها و تعداد پاسخ‌ها</span></div>
@@ -2357,10 +2383,7 @@ function renderExamCompare(){
       <aside class="exam-compare-side">
         <div class="card exam-compare-summary exam-compare-charts-card">
           <div class="card-title">📊 نمودارهای مقایسه</div>
-          <div class="exam-charts-row">
-            <div class="exam-compare-chart"><div class="card-title">📈 تراز کل</div><div class="exam-compare-chart-frame">${renderExamTotalChartSVG(exams)}</div></div>
-            <div class="exam-compare-chart"><div class="card-title">📊 تراز دروس</div><div class="exam-compare-chart-frame">${renderExamAllSubjectsChartSVG(exams)}</div></div>
-          </div>
+          <div class="exam-charts-row">${charts}</div>
         </div>
       </aside>
     </div>
@@ -2377,10 +2400,20 @@ async function exportExamCompareImage(){
       await document.fonts.load('800 42px Vazirmatn');
       await document.fonts.ready;
     }
-    const subjects=state.subjects.filter(s=>s.type==='specialized'&&exams.some(e=>e.subjects&&e.subjects[s.name]));
-    const rowHeight=48,tableTop=720,tableHeight=90+exams.length*rowHeight;
+    const mockExams=exams.filter(e=>e.kind!=='topical');
+    const topicalExams=exams.filter(e=>e.kind==='topical');
+    const mockSubjects=state.subjects.filter(s=>s.type==='specialized'&&mockExams.some(e=>e.subjects&&e.subjects[s.name]));
+    const topicalNames=new Set(topicalExams.flatMap(e=>examSubjectNames(e)));
+    const topicalSubjects=state.subjects.filter(s=>topicalNames.has(s.name)&&topicalExams.some(e=>e.subjects&&e.subjects[s.name]));
+    const rowHeight=48,tableTop=720;
+    const sections=[
+      {list:mockExams,subjects:mockSubjects,includeTaraz:true,title:'مقایسه آزمون‌های آزمایشی'},
+      {list:topicalExams,subjects:topicalSubjects,includeTaraz:false,title:'مقایسه آزمون‌های مبحثی'}
+    ].filter(section=>section.list.length);
+    let tableEnd=tableTop;
+    sections.forEach(section=>{section.top=tableEnd;tableEnd+=42+section.list.length*rowHeight+34;});
     const canvas=document.createElement('canvas');
-    canvas.width=1400;canvas.height=tableTop+tableHeight+80;
+    canvas.width=1400;canvas.height=tableEnd+80;
     const ctx=canvas.getContext('2d');
     if(!ctx)throw new Error('ساخت تصویر در این مرورگر پشتیبانی نمی‌شود.');
     const bg=ctx.createLinearGradient(0,0,1400,canvas.height);
@@ -2392,13 +2425,21 @@ async function exportExamCompareImage(){
     ctx.font='800 42px Vazirmatn,Tahoma,sans-serif';ctx.fillText('مقایسه آزمون‌ها',1340,76);
     ctx.fillStyle='#aab4cf';ctx.font='500 22px Vazirmatn,Tahoma,sans-serif';
     ctx.fillText(profileLabel(),1340,116);
-    const totalTarazs=exams.map(e=>e.totalTaraz).filter(value=>value!=null&&Number.isFinite(+value)).map(Number);
-    const first=totalTarazs[0]??0,last=totalTarazs[totalTarazs.length-1]??0,delta=last-first;
-    const averageTaraz=totalTarazs.length?totalTarazs.reduce((sum,value)=>sum+value,0)/totalTarazs.length:null;
+    const tarazExams=examsWithTaraz(exams);
+    const percentValues=exams.map(e=>examTotals(e).pctNeg).filter(v=>v!=null);
+    const hasTaraz=tarazExams.length>0;
+    const first=tarazExams.length?+tarazExams[0].totalTaraz:(percentValues[0]??null);
+    const last=tarazExams.length?+tarazExams[tarazExams.length-1].totalTaraz:(percentValues[percentValues.length-1]??null);
+    const delta=first==null||last==null?null:last-first;
+    const average=tarazExams.length
+      ?tarazExams.reduce((sum,e)=>sum+(+e.totalTaraz||0),0)/tarazExams.length
+      :(percentValues.length?percentValues.reduce((sum,v)=>sum+v,0)/percentValues.length:null);
+    const fmt=(value)=>value==null?'—':`${value<0?'-':''}${fa(Math.round(Math.abs(value)))}${hasTaraz?'':'٪'}`;
+    const fmtDelta=(value)=>value==null?'—':`${value<0?'-':value>0?'+':''}${fa(Math.round(Math.abs(value)))}${hasTaraz?'':'٪'}`;
     const stats=[
       {label:'تعداد آزمون',value:fa(exams.length),color:'#c7bfff'},
-      {label:'میانگین تراز',value:averageTaraz==null?'—':fa(Math.round(averageTaraz)),color:'#fcd34d'},
-      {label:'پیشرفت تراز',value:delta>0?`+${fa(Math.round(delta))}`:fa(Math.round(delta)),color:delta>0?'#6ee7b7':delta<0?'#fda4af':'#cbd3e8'}
+      {label:hasTaraz?'میانگین تراز':'میانگین درصد',value:fmt(average),color:'#fcd34d'},
+      {label:hasTaraz?'پیشرفت تراز':'پیشرفت درصد',value:fmtDelta(delta),color:delta>0?'#6ee7b7':delta<0?'#fda4af':'#cbd3e8'}
     ];
     stats.forEach((s,i)=>{
       const x=960-i*400;
@@ -2406,7 +2447,7 @@ async function exportExamCompareImage(){
       ctx.fillStyle='#8b94ad';ctx.font='600 18px Vazirmatn,Tahoma,sans-serif';ctx.fillText(s.label,x+330,181);
       ctx.fillStyle=s.color;ctx.font='800 32px Vazirmatn,Tahoma,sans-serif';ctx.fillText(s.value,x+330,229);
     });
-    const drawChart=(box,title,series,colors)=>{
+    const drawChart=(box,title,series,colors,chartExams,emptyText)=>{
       const {x,y,w,h}=box;
       const legendRows=Math.max(1,Math.ceil(series.length/3));
       const plot={left:x+54,right:x+w-24,top:y+48,bottom:y+h-legendRows*18-48};
@@ -2415,42 +2456,41 @@ async function exportExamCompareImage(){
       ctx.direction='rtl';ctx.textAlign='right';ctx.fillStyle='#fcd34d';
       ctx.font='700 20px Vazirmatn,Tahoma,sans-serif';ctx.fillText(title,x+w-20,y+30);
       const vals=series.flatMap(s=>s.values.filter(v=>v!=null));
-      if(!vals.length){ctx.fillStyle='#8b94ad';ctx.font='16px Vazirmatn,Tahoma,sans-serif';ctx.fillText('ترازی ثبت نشده',x+w-20,y+90);return;}
+      if(!vals.length){ctx.fillStyle='#8b94ad';ctx.font='16px Vazirmatn,Tahoma,sans-serif';ctx.fillText(emptyText||'داده‌ای ثبت نشده',x+w-20,y+90);return;}
       const min=Math.min(...vals),max=Math.max(...vals),span=Math.max(300,max-min),low=Math.max(0,min-span*.12),high=max+span*.12;
       for(let i=0;i<5;i++){
         const yy=plot.top+i*(plot.bottom-plot.top)/4;
         ctx.strokeStyle='rgba(255,255,255,.09)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(plot.left,yy);ctx.lineTo(plot.right,yy);ctx.stroke();
         ctx.fillStyle='#8b94ad';ctx.font='12px Vazirmatn,Tahoma,sans-serif';ctx.textAlign='left';ctx.fillText(fa(Math.round(high-i*(high-low)/4)),x+8,yy+4);
       }
+      const pxAt=(i)=>plot.left+(chartExams.length===1?.5:i/(chartExams.length-1))*(plot.right-plot.left);
       series.forEach((item,si)=>{
         let started=false;ctx.strokeStyle=colors[si%colors.length];ctx.lineWidth=3;ctx.beginPath();
         item.values.forEach((v,i)=>{
           if(v==null){started=false;return;}
-          const px=plot.left+(exams.length===1?.5:i/(exams.length-1))*(plot.right-plot.left);
-          const py=plot.bottom-((v-low)/(high-low))*(plot.bottom-plot.top);
+          const px=pxAt(i),py=plot.bottom-((v-low)/(high-low))*(plot.bottom-plot.top);
           if(!started){ctx.moveTo(px,py);started=true;}else ctx.lineTo(px,py);
         });
         ctx.stroke();
         item.values.forEach((v,i)=>{
           if(v==null)return;
-          const px=plot.left+(exams.length===1?.5:i/(exams.length-1))*(plot.right-plot.left);
-          const py=plot.bottom-((v-low)/(high-low))*(plot.bottom-plot.top);
+          const px=pxAt(i),py=plot.bottom-((v-low)/(high-low))*(plot.bottom-plot.top);
           ctx.fillStyle='#0b1022';ctx.strokeStyle=colors[si%colors.length];ctx.lineWidth=2;
           ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.fill();ctx.stroke();
         });
       });
-      exams.forEach((e,i)=>{
-        const xx=plot.left+(exams.length===1?.5:i/(exams.length-1))*(plot.right-plot.left),date=parseKey(e.date);
+      chartExams.forEach((e,i)=>{
+        const xx=pxAt(i),date=parseKey(e.date);
         ctx.fillStyle='#8b94ad';ctx.font='11px Vazirmatn,Tahoma,sans-serif';ctx.textAlign='center';ctx.fillText(`${fa(date.jd)} ${MONTHS[date.jm-1].slice(0,3)}`,xx,plot.bottom+22);
       });
-      const legendLeft=x+12,legendTop=plot.bottom+43,legendWidth=(w-24)/3;
+      const legendTop=plot.bottom+43,legendWidth=(w-24)/3;
       const ellipsize=(text,maxWidth)=>{
         let value=String(text);
         while(value&&ctx.measureText(value+'…').width>maxWidth)value=value.slice(0,-1);
         return value===text?value:value+'…';
       };
       ctx.save();
-      ctx.beginPath();ctx.rect(legendLeft,plot.bottom+30,w-24,legendRows*18+10);ctx.clip();
+      ctx.beginPath();ctx.rect(x+12,plot.bottom+30,w-24,legendRows*18+10);ctx.clip();
       ctx.direction='rtl';ctx.textAlign='right';ctx.font='12px Vazirmatn,Tahoma,sans-serif';
       series.forEach((item,i)=>{
         const col=i%3,row=Math.floor(i/3);
@@ -2462,38 +2502,53 @@ async function exportExamCompareImage(){
       });
       ctx.restore();
     };
-    drawChart({x:60,y:280,w:620,h:360},'مقایسه تراز کل',[{name:'تراز کل',values:exams.map(e=>e.totalTaraz==null?null:+e.totalTaraz)}],['#eab308']);
-    drawChart({x:720,y:280,w:620,h:360},'مقایسه تراز دروس',subjects.map(s=>({name:s.name,values:exams.map(e=>e.subjects&&e.subjects[s.name]&&e.subjects[s.name].taraz!=null?+e.subjects[s.name].taraz:null)})),subjects.map(s=>s.color));
-    const left=60,right=1340,width=right-left,nameW=250,lastW=160,subjectW=(width-nameW-lastW)/Math.max(1,subjects.length);
-    ctx.fillStyle='#fcd34d';ctx.direction='rtl';ctx.textAlign='right';ctx.font='800 23px Vazirmatn,Tahoma,sans-serif';
-    ctx.fillText('مقایسه درصد آزمون‌ها',right,tableTop-22);
-    const headers=['آزمون',...subjects.map(s=>s.name),'تراز کل'];
-    const colWidths=[nameW,...subjects.map(()=>subjectW),lastW];
-    let cur=right;
-    headers.forEach((label,i)=>{
-      const cw=colWidths[i];ctx.fillStyle='rgba(234,179,8,.15)';ctx.fillRect(cur-cw,tableTop,cw,42);
-      ctx.strokeStyle='rgba(255,255,255,.08)';ctx.strokeRect(cur-cw,tableTop,cw,42);
-      ctx.fillStyle=i===0||i===headers.length-1?'#fcd34d':subjColor(subjects[i-1].name);
-      ctx.direction='rtl';ctx.textAlign='center';ctx.font='700 14px Vazirmatn,Tahoma,sans-serif';ctx.fillText(label,cur-cw/2,tableTop+27,Math.max(30,cw-8));
-      cur-=cw;
-    });
-    exams.forEach((exam,row)=>{
-      const y=tableTop+42+row*rowHeight;
-      ctx.fillStyle=row%2?'rgba(255,255,255,.025)':'rgba(255,255,255,.055)';
-      ctx.fillRect(left,y,width,rowHeight);
-      let x=right;
-      const j=parseKey(exam.date);
-      const values=[`${exam.name} • ${fa(j.jd)} ${MONTHS[j.jm-1]}`,
-        ...subjects.map(s=>{
-          const d=exam.subjects&&exam.subjects[s.name];
-          const pct=d?examPctFromCounts(d.correct,d.wrong,d.blank,true):null;
-          return pct==null?'—':`${fa(Math.round(pct))}٪`;
-        }),
-        exam.totalTaraz==null?'—':fa(Math.round(exam.totalTaraz))];
-      values.forEach((value,i)=>{
-        const cw=colWidths[i];ctx.strokeStyle='rgba(255,255,255,.07)';ctx.strokeRect(x-cw,y,cw,rowHeight);
-        ctx.fillStyle=i===0?'#cbd3e8':i===headers.length-1?'#fcd34d':subjColor(subjects[i-1].name);
-        ctx.direction='rtl';ctx.textAlign='center';ctx.font='600 14px Vazirmatn,Tahoma,sans-serif';ctx.fillText(value,x-cw/2,y+28,Math.max(30,cw-8));x-=cw;
+    if(hasTaraz){
+      drawChart({x:60,y:280,w:620,h:360},'مقایسه تراز کل',[{name:'تراز کل',values:exams.map(e=>e.kind==='topical'||e.totalTaraz==null?null:+e.totalTaraz)}],['#eab308'],exams,'ترازی ثبت نشده');
+      drawChart({x:720,y:280,w:620,h:360},'مقایسه تراز دروس',mockSubjects.map(s=>({name:s.name,values:exams.map(e=>e.kind==='topical'||!e.subjects||!e.subjects[s.name]||e.subjects[s.name].taraz==null?null:+e.subjects[s.name].taraz)})),mockSubjects.map(s=>s.color),exams,'ترازی ثبت نشده');
+    }else{
+      const percentSubjects=state.subjects.filter(s=>exams.some(e=>e.subjects&&e.subjects[s.name]));
+      drawChart({x:60,y:280,w:620,h:360},'مقایسه درصد کل',[{name:'درصد کل',values:exams.map(e=>examTotals(e).pctNeg)}],['#eab308'],exams,'درصدی ثبت نشده');
+      drawChart({x:720,y:280,w:620,h:360},'مقایسه درصد دروس',percentSubjects.map(s=>({name:s.name,values:exams.map(e=>{
+        const d=e.subjects&&e.subjects[s.name];
+        return d?examPctFromCounts(d.correct,d.wrong,d.blank,true):null;
+      })})),percentSubjects.map(s=>s.color),exams,'درصدی ثبت نشده');
+    }
+    sections.forEach(section=>{
+      const {list,subjects,includeTaraz,title,top}=section;
+      const left=60,right=1340,width=right-left,nameW=250,lastW=includeTaraz?160:0;
+      const subjectW=(width-nameW-lastW)/Math.max(1,subjects.length);
+      ctx.fillStyle='#fcd34d';ctx.direction='rtl';ctx.textAlign='right';ctx.font='800 23px Vazirmatn,Tahoma,sans-serif';
+      ctx.fillText(title,right,top-22);
+      const headers=['آزمون',...subjects.map(s=>s.name),...(includeTaraz?['تراز کل']:[])];
+      const colWidths=[nameW,...subjects.map(()=>subjectW),...(includeTaraz?[lastW]:[])];
+      let cur=right;
+      headers.forEach((label,i)=>{
+        const cw=colWidths[i];ctx.fillStyle='rgba(234,179,8,.15)';ctx.fillRect(cur-cw,top,cw,42);
+        ctx.strokeStyle='rgba(255,255,255,.08)';ctx.strokeRect(cur-cw,top,cw,42);
+        const isLast=includeTaraz&&i===headers.length-1;
+        ctx.fillStyle=i===0||isLast?'#fcd34d':subjColor(subjects[i-1].name);
+        ctx.direction='rtl';ctx.textAlign='center';ctx.font='700 14px Vazirmatn,Tahoma,sans-serif';ctx.fillText(label,cur-cw/2,top+27,Math.max(30,cw-8));
+        cur-=cw;
+      });
+      list.forEach((exam,row)=>{
+        const y=top+42+row*rowHeight;
+        ctx.fillStyle=row%2?'rgba(255,255,255,.025)':'rgba(255,255,255,.055)';
+        ctx.fillRect(left,y,width,rowHeight);
+        let x=right;
+        const j=parseKey(exam.date);
+        const values=[`${exam.name} • ${fa(j.jd)} ${MONTHS[j.jm-1]}`,
+          ...subjects.map(s=>{
+            const d=exam.subjects&&exam.subjects[s.name];
+            const pct=d?examPctFromCounts(d.correct,d.wrong,d.blank,true):null;
+            return pct==null?'—':`${fa(Math.round(pct))}٪`;
+          }),
+          ...(includeTaraz?[exam.totalTaraz==null?'—':fa(Math.round(exam.totalTaraz))]:[])];
+        values.forEach((value,i)=>{
+          const cw=colWidths[i];ctx.strokeStyle='rgba(255,255,255,.07)';ctx.strokeRect(x-cw,y,cw,rowHeight);
+          const isLast=includeTaraz&&i===headers.length-1;
+          ctx.fillStyle=i===0?'#cbd3e8':isLast?'#fcd34d':subjColor(subjects[i-1].name);
+          ctx.direction='rtl';ctx.textAlign='center';ctx.font='600 14px Vazirmatn,Tahoma,sans-serif';ctx.fillText(value,x-cw/2,y+28,Math.max(30,cw-8));x-=cw;
+        });
       });
     });
     ctx.fillStyle='rgba(203,211,232,.5)';ctx.font='500 15px Vazirmatn,Tahoma,sans-serif';
@@ -2536,59 +2591,94 @@ function renderExamAllSubjectsChartSVG(exams){
 function renderExamDetailsHTML(exams){
   const sorted=[...exams].sort((a,b)=>jdnFromKey(b.date)-jdnFromKey(a.date));
   return sorted.map((e)=>{
+    const isTopical=e.kind==='topical';
     const totals=examTotals(e);const names=examSubjectNames(e);
     const rows=names.map((name)=>{
       const d=e.subjects?e.subjects[name]:null;
-      if(!d)return`<tr><td>${esc(name)}</td><td colspan="6" class="text-muted">—</td></tr>`;
+      if(!d)return`<tr><td>${esc(name)}</td><td colspan="${isTopical?6:7}" class="text-muted">—</td></tr>`;
       const c=+d.correct||0,w=+d.wrong||0,b=+d.blank||0;
       const pctRaw=examPctFromCounts(c,w,b,false);const pctNeg=examPctFromCounts(c,w,b,true);
-      return`<tr><td>${esc(name)}</td><td class="text-ok">${fa(c)}</td><td class="text-rose">${fa(w)}</td><td class="text-soft">${fa(b)}</td><td class="text-cyan">${pctRaw==null?'—':fa(Math.round(pctRaw))+'٪'}</td><td class="text-amber">${pctNeg==null?'—':fa(Math.round(pctNeg))+'٪'}</td><td>${d.taraz!=null?fa(Math.round(d.taraz)):'—'}</td></tr>`;
+      const tarazCell=isTopical?'':`<td>${d.taraz!=null?fa(Math.round(d.taraz)):'—'}</td>`;
+      return`<tr><td>${esc(name)}</td><td class="text-ok">${fa(c)}</td><td class="text-rose">${fa(w)}</td><td class="text-soft">${fa(b)}</td><td class="text-cyan">${pctRaw==null?'—':fa(Math.round(pctRaw))+'٪'}</td><td class="text-amber">${pctNeg==null?'—':fa(Math.round(pctNeg))+'٪'}</td>${tarazCell}</tr>`;
     }).join('');
     const jd=parseKey(e.date);const jdn=jdnFromKey(e.date);
-    return`<div class="card exam-compare-detail"><div class="exam-compare-detail-head"><div class="card-title">📝 ${esc(e.name)}</div><div class="muted">${DOW[dowIndex(jdn)]} ${fa(jd.jd)} ${MONTHS[jd.jm-1]}</div></div><div class="wr-scroll"><table class="exam-list-table minw-520"><thead><tr><th>درس</th><th>درست</th><th>غلط</th><th>نزده</th><th>بدون منفی</th><th>با منفی</th><th>تراز</th></tr></thead><tbody>${rows}<tr class="total-row"><td class="text-amber">کل</td><td class="text-ok">${fa(totals.c)}</td><td class="text-rose">${fa(totals.w)}</td><td class="text-soft">${fa(totals.b)}</td><td>—</td><td>—</td><td>${e.totalTaraz!=null?fa(Math.round(e.totalTaraz)):'—'}</td></tr></tbody></table></div></div>`;
+    const headers=isTopical
+      ?'<th>درس</th><th>درست</th><th>غلط</th><th>نزده</th><th>بدون منفی</th><th>با منفی</th>'
+      :'<th>درس</th><th>درست</th><th>غلط</th><th>نزده</th><th>بدون منفی</th><th>با منفی</th><th>تراز</th>';
+    const totalTarazCell=isTopical?'':`<td>${e.totalTaraz!=null?fa(Math.round(e.totalTaraz)):'—'}</td>`;
+    return`<div class="card exam-compare-detail"><div class="exam-compare-detail-head"><div class="card-title">📝 ${esc(e.name)}</div><div class="muted">${DOW[dowIndex(jdn)]} ${fa(jd.jd)} ${MONTHS[jd.jm-1]}</div></div><div class="wr-scroll"><table class="exam-list-table minw-520"><thead><tr>${headers}</tr></thead><tbody>${rows}<tr class="total-row"><td class="text-amber">کل</td><td class="text-ok">${fa(totals.c)}</td><td class="text-rose">${fa(totals.w)}</td><td class="text-soft">${fa(totals.b)}</td><td>—</td><td>—</td>${totalTarazCell}</tr></tbody></table></div></div>`;
   }).join('');
 }
 
 function renderExamTotalChartSVG(exams){
   const W=360,H=210,padX=56,padTop=22,padBot=46;const plotL=padX+6,plotR=W-padX;
-  const vals=exams.map((e)=>+e.totalTaraz||0);
+  const vals=exams.map((e)=>+e.totalTaraz);
   const minV=Math.min(...vals),maxV=Math.max(...vals);
   const range=Math.max(400,maxV-minV);const lo=Math.max(0,minV-range*0.15);const hi=maxV+range*0.15;
   const centerX=(plotL+plotR)/2;const maxSpan=plotR-plotL;const spacing=exams.length>1?maxSpan/Math.max(3,exams.length-1):0;
   const X=(i)=>centerX+(i-(exams.length-1)/2)*spacing;const Y=(v)=>H-padBot-((v-lo)/(hi-lo))*(H-padTop-padBot);
   let grid='';for(let i=0;i<=4;i++){const gy=padTop+i*(H-padTop-padBot)/4;const gv=Math.round(hi-i*(hi-lo)/4);grid+=`<line x1="${plotL}" y1="${gy}" x2="${plotR}" y2="${gy}" stroke="rgba(255,255,255,.06)" stroke-dasharray="3 5"/>`;grid+=`<text x="${padX-4}" y="${gy+3}" text-anchor="end" font-size="8.5" font-family="Vazirmatn,Tahoma" fill="#8b94ad">${fa(gv)}</text>`;}
-  const pts=exams.map((e,i)=>`${X(i).toFixed(1)},${Y(+e.totalTaraz||0).toFixed(1)}`).join(' ');
+  const pts=exams.map((e,i)=>`${X(i).toFixed(1)},${Y(+e.totalTaraz).toFixed(1)}`).join(' ');
   let dots='',labels='';
   exams.forEach((e,i)=>{
-    const cx=X(i),cy=Y(+e.totalTaraz||0);
+    const cx=X(i),cy=Y(+e.totalTaraz);
     dots+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="#0b1022" stroke="#eab308" stroke-width="2.6"/>`;
     const anchor=i===0?'start':i===exams.length-1?'end':'middle';
     const vx=i===0?cx+8:i===exams.length-1?cx-3:cx;
-    dots+=`<text x="${vx.toFixed(1)}" y="${(cy-12).toFixed(1)}" text-anchor="${anchor}" font-size="9.5" font-family="Vazirmatn,Tahoma" font-weight="800" fill="#fcd34d">${fa(+e.totalTaraz||0)}</text>`;
+    dots+=`<text x="${vx.toFixed(1)}" y="${(cy-12).toFixed(1)}" text-anchor="${anchor}" font-size="9.5" font-family="Vazirmatn,Tahoma" font-weight="800" fill="#fcd34d">${fa(+e.totalTaraz)}</text>`;
     const jd=parseKey(e.date);
     labels+=`<text x="${cx.toFixed(1)}" y="${H-24}" text-anchor="middle" font-size="8" font-family="Vazirmatn,Tahoma" fill="#8b94ad">${fa(jd.jd)} ${MONTHS[jd.jm-1].slice(0,4)}</text>`;
   });
   return`<svg viewBox="0 0 ${W} ${H}" class="exam-chart-svg"><defs><linearGradient id="examTotalGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#eab308"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs>${grid}<polyline points="${pts}" fill="none" stroke="url(#examTotalGrad)" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>${dots}${labels}</svg>`;
 }
 
+function renderExamPercentChartSVG(exams){
+  const W=360,H=210,padX=56,padTop=22,padBot=46;const plotL=padX+6,plotR=W-padX;
+  const vals=exams.map(e=>examTotals(e).pctNeg).filter(v=>v!=null);
+  if(!vals.length)return`<div class="exam-empty-state">درصدی ثبت نشده</div>`;
+  const minV=Math.min(...vals),maxV=Math.max(...vals);
+  const range=Math.max(30,maxV-minV);const lo=Math.max(0,minV-range*0.15);const hi=Math.min(100,maxV+range*0.15);
+  const centerX=(plotL+plotR)/2;const maxSpan=plotR-plotL;const spacing=exams.length>1?maxSpan/Math.max(3,exams.length-1):0;
+  const X=(i)=>centerX+(i-(exams.length-1)/2)*spacing;const Y=(v)=>H-padBot-((v-lo)/(hi-lo))*(H-padTop-padBot);
+  let grid='';for(let i=0;i<=4;i++){const gy=padTop+i*(H-padTop-padBot)/4;const gv=Math.round(hi-i*(hi-lo)/4);grid+=`<line x1="${plotL}" y1="${gy}" x2="${plotR}" y2="${gy}" stroke="rgba(255,255,255,.06)" stroke-dasharray="3 5"/>`;grid+=`<text x="${padX-4}" y="${gy+3}" text-anchor="end" font-size="8.5" font-family="Vazirmatn,Tahoma" fill="#8b94ad">${fa(gv)}٪</text>`;}
+  let dots='',labels='',points='';
+  exams.forEach((e,i)=>{
+    const value=examTotals(e).pctNeg;
+    const cx=X(i);
+    if(value==null)return;
+    const cy=Y(value);
+    points+=`${points?' ':''}${cx.toFixed(1)},${cy.toFixed(1)}`;
+    dots+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="#0b1022" stroke="#eab308" stroke-width="2.6"/>`;
+    dots+=`<text x="${cx.toFixed(1)}" y="${(cy-12).toFixed(1)}" text-anchor="middle" font-size="9.5" font-family="Vazirmatn,Tahoma" font-weight="800" fill="#fcd34d">${fa(Math.round(value))}٪</text>`;
+    const jd=parseKey(e.date);
+    labels+=`<text x="${cx.toFixed(1)}" y="${H-24}" text-anchor="middle" font-size="8" font-family="Vazirmatn,Tahoma" fill="#8b94ad">${fa(jd.jd)} ${MONTHS[jd.jm-1].slice(0,4)}</text>`;
+  });
+  return`<svg viewBox="0 0 ${W} ${H}" class="exam-chart-svg"><defs><linearGradient id="examPercentGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#eab308"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs>${grid}<polyline points="${points}" fill="none" stroke="url(#examPercentGrad)" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>${dots}${labels}</svg>`;
+}
+
 function renderExamListTable(exams){
-  const spec=state.subjects.filter(s=>s.type==='specialized');
-  const subjNames=spec.map(s=>s.name).filter(n=>exams.some(e=>e.subjects&&e.subjects[n]!=null));
-  const rows=exams.map((e,i)=>{
-    const jd=parseKey(e.date);const jdn=jdnFromKey(e.date);
-    const totals=examTotals(e);
-    const tarazStr=e.totalTaraz!=null?fa(Math.round(e.totalTaraz)):'—';
-    const rankC=e.rankCountry!=null?fa(e.rankCountry):(e.rank!=null?fa(e.rank):'—');
-    const rankR=e.rankRegion!=null?fa(e.rankRegion):'—';
-    const partStr=e.participants!=null?fa(e.participants):'—';
-    const subjCells=subjNames.map(n=>{
-      const d=e.subjects?e.subjects[n]:null;
-      const pct=d?examPctFromCounts(d.correct,d.wrong,d.blank,true):null;
-      const col=subjColor(n);
-      return`<td class="fw-700" style="color:${col}">${pct==null?'—':fa(Math.round(pct))+'٪'}</td>`;
+  const renderTable=(list,includeTaraz,title)=>{
+    if(!list.length)return'';
+    const allNames=includeTaraz
+      ?state.subjects.filter(s=>s.type==='specialized').map(s=>s.name)
+      :[...new Set(list.flatMap(e=>examSubjectNames(e)))];
+    const subjNames=allNames.filter(n=>list.some(e=>e.subjects&&e.subjects[n]!=null));
+    const rows=list.map((e,i)=>{
+      const jd=parseKey(e.date);const jdn=jdnFromKey(e.date);
+      const totals=examTotals(e);
+      const subjCells=subjNames.map(n=>{
+        const d=e.subjects?e.subjects[n]:null;
+        const pct=d?examPctFromCounts(d.correct,d.wrong,d.blank,true):null;
+        return`<td class="fw-700" style="color:${subjColor(n)}">${pct==null?'—':fa(Math.round(pct))+'٪'}</td>`;
+      }).join('');
+      const tarazCells=includeTaraz?`<td class="text-amber fw-800">${e.totalTaraz!=null?fa(Math.round(e.totalTaraz)):'—'}</td><td class="text-cyan">${e.rankCountry!=null?fa(e.rankCountry):(e.rank!=null?fa(e.rank):'—')}</td><td class="text-ok">${e.rankRegion!=null?fa(e.rankRegion):'—'}</td><td class="text-soft">${e.participants!=null?fa(e.participants):'—'}</td>`:'';
+      return`<tr><td>${fa(i+1)}. ${esc(e.name)}<br><span class="exam-date-sub">${DOW[dowIndex(jdn)]} ${fa(jd.jd)} ${MONTHS[jd.jm-1]}</span></td><td class="text-ok">${fa(totals.c)}</td><td class="text-rose">${fa(totals.w)}</td><td class="text-soft">${fa(totals.b)}</td>${subjCells}${tarazCells}<td><button class="li-edit gold" data-ex-edit="${e.id}">✎</button></td></tr>`;
     }).join('');
-    return`<tr><td>${fa(i+1)}. ${esc(e.name)}<br><span class="exam-date-sub">${DOW[dowIndex(jdn)]} ${fa(jd.jd)} ${MONTHS[jd.jm-1]}</span></td><td class="text-ok">${fa(totals.c)}</td><td class="text-rose">${fa(totals.w)}</td><td class="text-soft">${fa(totals.b)}</td>${subjCells}<td class="text-amber fw-800">${tarazStr}</td><td class="text-cyan">${rankC}</td><td class="text-ok">${rankR}</td><td class="text-soft">${partStr}</td><td><button class="li-edit gold" data-ex-edit="${e.id}">✎</button></td></tr>`;
-  }).join('');
-  const subjHeaders=subjNames.map(n=>`<th style="color:${subjColor(n)}">${esc(n)}</th>`).join('');
-  return`<div class="wr-scroll"><table class="exam-list-table" style="min-width:${850+subjNames.length*62}px"><thead><tr><th>آزمون</th><th>درست</th><th>غلط</th><th>نزده</th>${subjHeaders}<th>تراز</th><th>رتبه ک</th><th>رتبه م</th><th>شرکت</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    const subjHeaders=subjNames.map(n=>`<th style="color:${subjColor(n)}">${esc(n)}</th>`).join('');
+    const tarazHeaders=includeTaraz?'<th>تراز</th><th>رتبه ک</th><th>رتبه م</th><th>شرکت</th>':'';
+    return`<div class="exam-compare-section-title"><b>${title}</b><span>${includeTaraz?'تراز، رتبه و درصدها':'درصد هر درس و تعداد پاسخ‌ها'}</span></div><div class="wr-scroll"><table class="exam-list-table" style="min-width:${(includeTaraz?850:620)+subjNames.length*62}px"><thead><tr><th>آزمون</th><th>درست</th><th>غلط</th><th>نزده</th>${subjHeaders}${tarazHeaders}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  };
+  const mockExams=exams.filter(e=>e.kind!=='topical');
+  const topicalExams=exams.filter(e=>e.kind==='topical');
+  return renderTable(mockExams,true,'🧪 آزمون‌های آزمایشی')+renderTable(topicalExams,false,'📚 آزمون‌های مبحثی');
 }

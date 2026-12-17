@@ -869,9 +869,28 @@ function normalizeQuestion(q){
 
 function normalizeExam(e){
   if(!e || typeof e!=='object') return null;
+  const kind=e.kind==='topical'?'topical':'mock';
+  let includedSubjects=Array.isArray(e.includedSubjects)?e.includedSubjects.slice():null;
+  let totalTaraz=e.totalTaraz!=null?+e.totalTaraz:null;
+  let participants=e.participants!=null?+e.participants:null;
+  let rankCountry=e.rankCountry!=null?+e.rankCountry:(e.rank!=null?+e.rank:null);
+  let rankRegion=e.rankRegion!=null?+e.rankRegion:null;
+  let rank=e.rank!=null?+e.rank:null;
+  if(kind==='topical'){
+    /* Topical exams rely on their own subject scope. Rebuild it from saved
+       results/questions when an old or synced exam has an empty/stale list,
+       otherwise the answer sheet and notes look empty. They never use
+       taraz/rank, so drop any stale values left by older data. */
+    const derived=new Set();
+    if(e.subjects&&typeof e.subjects==='object')Object.keys(e.subjects).forEach(name=>derived.add(String(name)));
+    if(Array.isArray(e.questions))e.questions.forEach(q=>{if(q&&q.subject)derived.add(String(q.subject));});
+    if(!includedSubjects||!includedSubjects.length)includedSubjects=[...derived];
+    else derived.forEach(name=>{if(!includedSubjects.includes(name))includedSubjects.push(name);});
+    totalTaraz=null;participants=null;rankCountry=null;rankRegion=null;rank=null;
+  }
   return {
     id:e.id||uid(),
-    kind:e.kind==='topical'?'topical':'mock',
+    kind,
     provider:e.provider==='ghalamchi'?'ghalamchi':'maz',
     name:String(e.name||'آزمون'),
     date:e.date||TODAY_KEY,
@@ -880,14 +899,14 @@ function normalizeExam(e){
     hasResults:!!e.hasResults,
     resultsSource:e.resultsSource==='answers'||e.resultsSource==='manual'?e.resultsSource:null,
     subjects:(e.subjects && typeof e.subjects==='object')?e.subjects:null,
-    includedSubjects:Array.isArray(e.includedSubjects)?e.includedSubjects.slice():null,
+    includedSubjects,
     subjectOrder:Array.isArray(e.subjectOrder)?e.subjectOrder.map(String):null,
     questionOrder:Array.isArray(e.questionOrder)?e.questionOrder.map(String):null,
-    totalTaraz:e.totalTaraz!=null?+e.totalTaraz:null,
-    participants:e.participants!=null?+e.participants:null,
-    rankCountry:e.rankCountry!=null?+e.rankCountry:(e.rank!=null?+e.rank:null),
-    rankRegion:e.rankRegion!=null?+e.rankRegion:null,
-    rank:e.rank!=null?+e.rank:null,
+    totalTaraz,
+    participants,
+    rankCountry,
+    rankRegion,
+    rank,
     topics:(e.topics && typeof e.topics==='object')?e.topics:{},
     questions:Array.isArray(e.questions)?e.questions.map(normalizeQuestion):[],
     ts:+e.ts||Date.now()
@@ -2367,9 +2386,17 @@ function examTotals(exam){
 }
 function examSubjectNames(exam){
   if(!exam)return[];
-  const included=Array.isArray(exam.includedSubjects)&&exam.includedSubjects.length
-    ? new Set(exam.includedSubjects)
-    : new Set(exam.subjects?Object.keys(exam.subjects):[]);
+  const included=new Set();
+  const hasIncluded=Array.isArray(exam.includedSubjects)&&exam.includedSubjects.length>0;
+  if(hasIncluded)exam.includedSubjects.forEach(name=>included.add(String(name)));
+  if(exam.subjects&&typeof exam.subjects==='object'&&(!hasIncluded||exam.kind==='topical')){
+    Object.keys(exam.subjects).forEach(name=>included.add(String(name)));
+  }
+  /* Topical exams can have questions before any results are entered. Keep
+     those subjects visible so answer entry and notes never look empty. */
+  if(exam.kind==='topical'&&!included.size&&Array.isArray(exam.questions)){
+    exam.questions.forEach(q=>{if(q&&q.subject)included.add(String(q.subject));});
+  }
   const subjects=state.subjects.filter(subject=>
     included.has(subject.name)&&(exam.kind==='topical'||subject.type==='specialized')
   ).map(subject=>subject.name);
@@ -2416,8 +2443,11 @@ function renumberExamQuestions(exam){
 }
 function getSortedQuestions(exam){
   if(!exam||!Array.isArray(exam.questions))return[];
+  /* Topical exams use their own subject scope (with safe fallbacks), exactly
+     like mock exams use the specialized list. This keeps answer entry,
+     correction and notes available for every topical question. */
   const allowed=exam.kind==='topical'
-    ?new Set(Array.isArray(exam.includedSubjects)?exam.includedSubjects:[])
+    ?new Set(examSubjectNames(exam))
     :new Set(specializedSubjectNames());
   const valid=exam.questions.filter(q=>allowed.has(q.subject));
   if(Array.isArray(exam.questionOrder)&&exam.questionOrder.length){

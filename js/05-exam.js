@@ -729,8 +729,6 @@ function openExamDetail(id){
 function closeExamDetail(){
   setAnalysisFilterOpen(false);
   if(examAnswerMode){save();examAnswerMode=false;}
-  const answerBtn=document.getElementById('examAnswerEditBtn');
-  if(answerBtn)answerBtn.hidden=true;
   document.getElementById('examOverlay').style.display='none';
   document.body.classList.remove('exam-detail-open');
   currentExamId=null;
@@ -738,27 +736,29 @@ function closeExamDetail(){
 }
 document.getElementById('closeExamOverlay').onclick=closeExamDetail;
 
-/* The answer editor is a small icon next to the exam settings button so the
-   analysis workspace never loses space to a large action button. */
+/* First answer entry happens from a button on the page. After answers exist,
+   the header text button takes over as the edit/save control. */
+function startExamAnswerMode(){
+  examCursorIndex=0;
+  examAnswerMode=true;
+  renderExamOverlay();
+}
+function finishExamAnswerMode(){
+  save();
+  examAnswerMode=false;
+  renderExamOverlay();
+  toast('پاسخها ذخیره شد ✓');
+}
 function bindExamAnswerEditButton(exam){
   const btn=document.getElementById('examAnswerEditBtn');
   if(!btn)return;
-  btn.hidden=false;
+  const hasAnswers=getSortedQuestions(exam).some(isExamQuestionAnswered);
+  btn.hidden=!hasAnswers&&!examAnswerMode;
   btn.classList.toggle('exam-on',examAnswerMode);
-  btn.textContent=examAnswerMode?'✓':'⌨️';
-  btn.title=examAnswerMode?'ذخیره پاسخها':'ویرایش پاسخها';
+  btn.textContent=examAnswerMode?'ذخیره پاسخها':'ویرایش پاسخها';
+  btn.title=btn.textContent;
   btn.setAttribute('aria-label',btn.title);
-  btn.onclick=()=>{
-    if(examAnswerMode){
-      save();
-      examAnswerMode=false;
-      toast('پاسخها ذخیره شد ✓');
-    }else{
-      examCursorIndex=0;
-      examAnswerMode=true;
-    }
-    renderExamOverlay();
-  };
+  btn.onclick=()=>examAnswerMode?finishExamAnswerMode():startExamAnswerMode();
 }
 
 function renderExamOverlay(){
@@ -795,9 +795,11 @@ function renderExamAnalysisTab(exam,box){
     box.innerHTML=`
       <div class="empty-state lg">
         <b>📝 هنوز پاسخی ثبت نشده</b>
-        برای ثبت پاسخها، روی دکمه ⌨️ کنار تنظیمات آزمون بزن.
+        پاسخهای آزمون را یک بار ثبت کن تا تحلیل آن فعال شود.
+        <div class="mt-16"><button type="button" class="btn exam" id="enterExamAnswersBtn">⌨️ ثبت پاسخها</button></div>
       </div>
     `;
+    document.getElementById('enterExamAnswersBtn').onclick=startExamAnswerMode;
     return;
   }
   box.innerHTML='<div id="examAnalysisBody"></div>';

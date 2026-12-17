@@ -3728,14 +3728,18 @@ body.exam-detail-open #view-exam #examOverlay { display: flex !important; }
   color: #4de2f5;
 }
 #examOverlay .exam-ov-icon-btn-settings:hover { background: rgba(34,211,238,.22); }
-#examOverlay .exam-ov-icon-btn-answer {
+#examOverlay .exam-ov-text-btn {
+  min-height: 36px; padding: 0 12px;
+  border-radius: 11px; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: inherit; font-size: 11.5px; font-weight: 800;
   border: 1px solid rgba(234,179,8,.38);
-  background: rgba(234,179,8,.12);
-  color: #fde68a;
-  font-size: 13px;
+  background: rgba(234,179,8,.12); color: #fde68a;
+  cursor: pointer; transition: .15s;
 }
-#examOverlay .exam-ov-icon-btn-answer:hover { background: rgba(234,179,8,.22); }
-#examOverlay .exam-ov-icon-btn-answer.exam-on {
+#examOverlay .exam-ov-text-btn[hidden] { display: none !important; }
+#examOverlay .exam-ov-text-btn:hover { background: rgba(234,179,8,.22); }
+#examOverlay .exam-ov-text-btn.exam-on {
   border-color: rgba(16,185,129,.55);
   background: rgba(16,185,129,.20);
   color: #a7f3d0;
@@ -4619,6 +4623,7 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
   #examOverlay .exam-overlay-title { font-size: 12.5px; }
   #examOverlay .exam-overlay-sub { font-size: 9.5px; }
   #examOverlay .exam-ov-icon-btn { width: 32px; height: 32px; border-radius: 10px; }
+  #examOverlay .exam-ov-text-btn { min-height: 32px; padding: 0 9px; font-size: 10.5px; }
 }
 @media (max-width: 767px) {
   body.exam-detail-open #view-exam.active{
@@ -9587,7 +9592,7 @@ body.focus-open { overflow: hidden; }
               <div class="min-w-0"><div id="examOverlayTitle" class="exam-overlay-title">—</div><div id="examOverlaySub" class="exam-overlay-sub">—</div></div>
             </div>
             <div class="d-flex gap-6 items-center flex-none">
-              <button id="examAnswerEditBtn" class="exam-ov-icon-btn exam-ov-icon-btn-answer" title="ویرایش پاسخها" aria-label="ویرایش پاسخها" hidden>⌨️</button>
+              <button id="examAnswerEditBtn" class="exam-ov-text-btn" title="ویرایش پاسخها" hidden>ویرایش پاسخها</button>
               <button id="examSettingsBtn" class="exam-ov-icon-btn exam-ov-icon-btn-settings" title="تنظیمات مباحث آزمون">⚙</button>
               <button id="closeExamOverlay" class="exam-ov-icon-btn exam-ov-icon-btn-close">✕</button>
             </div>
@@ -10534,7 +10539,7 @@ if (typeof globalThis !== 'undefined') {
    نسخه ۰.۹.۴ — state.sessions جایگزین plan/reserved
    ============================================================ */
 
-const APP_VERSION = '0.9.504';
+const APP_VERSION = '0.9.505';
 if (typeof window !== 'undefined') window.APP_VERSION = APP_VERSION;
 
 /* ============ JALALI ============ */
@@ -19672,8 +19677,6 @@ function openExamDetail(id){
 function closeExamDetail(){
   setAnalysisFilterOpen(false);
   if(examAnswerMode){save();examAnswerMode=false;}
-  const answerBtn=document.getElementById('examAnswerEditBtn');
-  if(answerBtn)answerBtn.hidden=true;
   document.getElementById('examOverlay').style.display='none';
   document.body.classList.remove('exam-detail-open');
   currentExamId=null;
@@ -19681,27 +19684,29 @@ function closeExamDetail(){
 }
 document.getElementById('closeExamOverlay').onclick=closeExamDetail;
 
-/* The answer editor is a small icon next to the exam settings button so the
-   analysis workspace never loses space to a large action button. */
+/* First answer entry happens from a button on the page. After answers exist,
+   the header text button takes over as the edit/save control. */
+function startExamAnswerMode(){
+  examCursorIndex=0;
+  examAnswerMode=true;
+  renderExamOverlay();
+}
+function finishExamAnswerMode(){
+  save();
+  examAnswerMode=false;
+  renderExamOverlay();
+  toast('پاسخها ذخیره شد ✓');
+}
 function bindExamAnswerEditButton(exam){
   const btn=document.getElementById('examAnswerEditBtn');
   if(!btn)return;
-  btn.hidden=false;
+  const hasAnswers=getSortedQuestions(exam).some(isExamQuestionAnswered);
+  btn.hidden=!hasAnswers&&!examAnswerMode;
   btn.classList.toggle('exam-on',examAnswerMode);
-  btn.textContent=examAnswerMode?'✓':'⌨️';
-  btn.title=examAnswerMode?'ذخیره پاسخها':'ویرایش پاسخها';
+  btn.textContent=examAnswerMode?'ذخیره پاسخها':'ویرایش پاسخها';
+  btn.title=btn.textContent;
   btn.setAttribute('aria-label',btn.title);
-  btn.onclick=()=>{
-    if(examAnswerMode){
-      save();
-      examAnswerMode=false;
-      toast('پاسخها ذخیره شد ✓');
-    }else{
-      examCursorIndex=0;
-      examAnswerMode=true;
-    }
-    renderExamOverlay();
-  };
+  btn.onclick=()=>examAnswerMode?finishExamAnswerMode():startExamAnswerMode();
 }
 
 function renderExamOverlay(){
@@ -19738,9 +19743,11 @@ function renderExamAnalysisTab(exam,box){
     box.innerHTML=`
       <div class="empty-state lg">
         <b>📝 هنوز پاسخی ثبت نشده</b>
-        برای ثبت پاسخها، روی دکمه ⌨️ کنار تنظیمات آزمون بزن.
+        پاسخهای آزمون را یک بار ثبت کن تا تحلیل آن فعال شود.
+        <div class="mt-16"><button type="button" class="btn exam" id="enterExamAnswersBtn">⌨️ ثبت پاسخها</button></div>
       </div>
     `;
+    document.getElementById('enterExamAnswersBtn').onclick=startExamAnswerMode;
     return;
   }
   box.innerHTML='<div id="examAnalysisBody"></div>';

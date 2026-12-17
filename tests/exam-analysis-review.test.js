@@ -11,6 +11,9 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const examJs = read('js/05-exam.js');
 const examCss = read('css/09-exam.css');
 const indexHtml = read('index.html');
+const coreJs = read('js/01-core.js');
+const manifest = JSON.parse(read('manifest.json'));
+const serviceWorker = read('sw.js');
 
 const results = [];
 function test(name, fn) {
@@ -31,10 +34,15 @@ test('global analysis renders a bounded first page with a show-more control', ()
   assert(/data-ga-more/.test(examJs), 'a show-more control must be available');
 });
 
-test('answer editing is an icon button beside the exam settings button', () => {
-  assert(/id="examAnswerEditBtn"/.test(indexHtml), 'header answer button must exist');
+test('first answer entry is on the page, then editing moves to a text button', () => {
+  assert(/id="examAnswerEditBtn"[^>]*>ویرایش پاسخها<\/button>/.test(indexHtml), 'header button must have a text label');
+  assert(!/exam-ov-icon-btn-answer/.test(indexHtml), 'no empty icon placeholder may remain in the header');
   assert(/examAnswerEditBtn[\s\S]*examSettingsBtn/.test(indexHtml), 'answer button must sit next to settings');
+  assert(/id="enterExamAnswersBtn"/.test(examJs), 'first answer entry needs a visible page button');
+  assert(/enterExamAnswersBtn'\)\.onclick=startExamAnswerMode/.test(examJs), 'page button must start answer mode');
   assert(/bindExamAnswerEditButton\(exam\)/.test(examJs), 'header button must be bound per exam');
+  assert(/btn\.textContent=examAnswerMode\?'ذخیره پاسخها':'ویرایش پاسخها'/.test(examJs), 'header must show save while editing and edit afterwards');
+  assert(/btn\.hidden=!hasAnswers&&!examAnswerMode/.test(examJs), 'header button stays hidden until answers exist');
   assert(!/id="examAnswerModeBtn"/.test(examJs), 'large in-body answer button must be gone');
 });
 
@@ -61,6 +69,12 @@ test('breakpoint changes resync exam panels without a reload', () => {
   assert(/matchMedia\('\(max-width:767px\)'\)/.test(examJs), 'mobile breakpoint must be observed');
   assert(/addEventListener\('change',sync\)/.test(examJs), 'breakpoint changes must trigger the resync');
   assert(/renderExamOverlay\(\);\s*return;/.test(examJs), 'an open exam overlay must be repainted');
+});
+
+test('release version is 0.9.505 including the offline cache name', () => {
+  assert(coreJs.includes("const APP_VERSION = '0.9.505';"), 'app version must be bumped');
+  assert.strictEqual(manifest.version, '0.9.505', 'manifest version must match');
+  assert(serviceWorker.includes('konkur-shell-v0-9-505-r62'), 'cache must bust stale shells');
 });
 
 console.log('exam-analysis-review tests');

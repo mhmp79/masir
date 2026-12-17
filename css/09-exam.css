@@ -233,14 +233,18 @@ body.exam-detail-open #view-exam #examOverlay { display: flex !important; }
   color: #4de2f5;
 }
 #examOverlay .exam-ov-icon-btn-settings:hover { background: rgba(34,211,238,.22); }
-#examOverlay .exam-ov-icon-btn-answer {
+#examOverlay .exam-ov-text-btn {
+  min-height: 36px; padding: 0 12px;
+  border-radius: 11px; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: inherit; font-size: 11.5px; font-weight: 800;
   border: 1px solid rgba(234,179,8,.38);
-  background: rgba(234,179,8,.12);
-  color: #fde68a;
-  font-size: 13px;
+  background: rgba(234,179,8,.12); color: #fde68a;
+  cursor: pointer; transition: .15s;
 }
-#examOverlay .exam-ov-icon-btn-answer:hover { background: rgba(234,179,8,.22); }
-#examOverlay .exam-ov-icon-btn-answer.exam-on {
+#examOverlay .exam-ov-text-btn[hidden] { display: none !important; }
+#examOverlay .exam-ov-text-btn:hover { background: rgba(234,179,8,.22); }
+#examOverlay .exam-ov-text-btn.exam-on {
   border-color: rgba(16,185,129,.55);
   background: rgba(16,185,129,.20);
   color: #a7f3d0;
@@ -1124,6 +1128,7 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
   #examOverlay .exam-overlay-title { font-size: 12.5px; }
   #examOverlay .exam-overlay-sub { font-size: 9.5px; }
   #examOverlay .exam-ov-icon-btn { width: 32px; height: 32px; border-radius: 10px; }
+  #examOverlay .exam-ov-text-btn { min-height: 32px; padding: 0 9px; font-size: 10.5px; }
 }
 @media (max-width: 767px) {
   body.exam-detail-open #view-exam.active{

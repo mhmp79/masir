@@ -580,3 +580,8 @@ body.focus-open { overflow: hidden; }
   #focusMode .fm-tests .section-label{margin-bottom:4px}
   #focusMode .trk-summary{padding:4px}
 }
+
+/* Exam time entries in the activity list open the exam time editor. */
+.exam-agenda-item{cursor:pointer}
+.exam-agenda-item .act-agenda-title{color:var(--exam-color,#eab308)}
+.exam-agenda-item .li-edit{color:var(--exam-color,#eab308)}

@@ -2330,7 +2330,12 @@ function setTimePairValue(id,val){const tp=window._timePairs.get(id);if(tp)tp.se
 /* ============ AGG ============ */
 function countedActivities(keys){
   const keySet=new Set(Array.isArray(keys)?keys:[keys]);
-  return[...state.activities.filter(a=>keySet.has(a.date)),...state.exams.filter(e=>e.hasResults&&keySet.has(e.date)).map(e=>({id:'exam-'+e.id,date:e.date,subject:EXAM_SUBJECT,topic:e.name||state.settings.examName||'آزمون',minutes:Math.max(0,(+e.endMin||0)-(+e.startMin||0)),startMin:e.startMin,endMin:e.endMin,tests:null,isExamActivity:true}))];
+  // Exam time is an activity too. Count exams once they are recorded (results
+  // entered) or once their day has arrived, so future exams never inflate stats.
+  const examActs=state.exams
+    .filter(e=>keySet.has(e.date)&&(e.hasResults||jdnFromKey(e.date)<=TODAY_JDN))
+    .map(e=>({id:'exam-'+e.id,date:e.date,subject:EXAM_SUBJECT,topic:e.name||state.settings.examName||'آزمون',minutes:Math.max(0,(+e.endMin||0)-(+e.startMin||0)),startMin:e.startMin,endMin:e.endMin,tests:null,isExamActivity:true}));
+  return[...state.activities.filter(a=>keySet.has(a.date)),...examActs];
 }
 const sumMinutes=(list)=>list.reduce((s,a)=>s+(+a.minutes||0),0);
 function sumTests(list){return list.reduce((s,a)=>{if(a.tests)s+=(+a.tests.correct||0)+(+a.tests.wrong||0)+(+a.tests.blank||0);return s;},0);}

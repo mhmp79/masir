@@ -170,8 +170,9 @@ function readInt(value, fallback=0){
 }
 
 /* ---------- Half-space (nim-fasele) support for text inputs ----------
-   Converts space after specific Persian prefixes/particles into ZWNJ (\u200C)
-   so users get نیم‌فاصله naturally while typing. */
+   Half-space is applied only when text is pasted, or when the user explicitly
+   presses Ctrl+Alt+Space inside a Persian text field. It is never inserted
+   automatically while typing. */
 const HALFSPACE_PREFIXES = ['می','نمی','بی','پیش','باز','بر','در','فرو','فرا','هم','نا','غیر','کم','پر'];
 function applyHalfSpace(value){
   if(!value || value.indexOf(' ') === -1) return value;
@@ -198,32 +199,75 @@ function normalizeTextFieldDigits(value){
   });
 }
 
-function handleHalfSpaceInput(event){
-  const input = event && event.target;
-  if(!input) return;
+function isHalfSpaceField(input){
+  if(!input) return false;
   const tag = (input.tagName||'').toLowerCase();
-  if(tag !== 'input' && tag !== 'textarea') return;
+  if(tag !== 'input' && tag !== 'textarea') return false;
   if(tag === 'input'){
     const type = (input.type||'text').toLowerCase();
-    if(['number','date','time','email','password','url','tel','checkbox','radio','file','range','color','month','week','datetime-local'].includes(type)) return;
-    if(input.classList && input.classList.contains('num-input')) return;
+    if(['number','date','time','email','password','url','tel','checkbox','radio','file','range','color','month','week','datetime-local'].includes(type)) return false;
+    if(input.classList && input.classList.contains('num-input')) return false;
   }
-  if(input.dir === 'ltr' || input.dataset.noHalfspace === '1' || input.dataset.noFaDigits === '1') return;
-  if(input.readOnly || input.disabled) return;
-  if(typeof input.selectionStart !== 'number') return;
+  if(input.dir === 'ltr' || input.dataset.noHalfspace === '1' || input.dataset.noFaDigits === '1') return false;
+  if(input.readOnly || input.disabled) return false;
+  return typeof input.selectionStart === 'number';
+}
+
+function setFieldValuePreservingSelection(input,value,start,end){
+  input.value = value;
+  try { input.setSelectionRange(start,end); } catch(_){}
+}
+
+function convertHalfSpaceText(value){
+  return applyHalfSpace(normalizeTextFieldDigits(value));
+}
+
+/* Typing only normalizes digits. Half-space is left exactly as the user typed it. */
+function handlePersianTextInput(event){
+  const input = event && event.target;
+  if(!isHalfSpaceField(input)) return;
   const val = input.value;
   if(!val) return;
-
-  // 1) Normalize digits to Persian for regular Persian text fields.
-  let next = normalizeTextFieldDigits(val);
-  // 2) Apply half-space rules when there are spaces.
-  if(next.indexOf(' ') !== -1) next = applyHalfSpace(next);
-
+  const next = normalizeTextFieldDigits(val);
   if(next === val) return;
-  const startPos = input.selectionStart;
-  const endPos = input.selectionEnd;
-  input.value = next;
-  try { input.setSelectionRange(startPos, endPos); } catch(_){}
+  setFieldValuePreservingSelection(input,next,input.selectionStart,input.selectionEnd);
+}
+
+/* Pasting is an explicit user action, so pasted text may be converted. */
+function handleHalfSpacePaste(event){
+  const input = event && event.target;
+  if(!isHalfSpaceField(input)) return;
+  const clipboard = event.clipboardData;
+  const text = clipboard && typeof clipboard.getData === 'function' ? clipboard.getData('text') : '';
+  if(!text) return;
+  const next = convertHalfSpaceText(text);
+  if(next === text) return;
+  event.preventDefault();
+  const start = input.selectionStart;
+  const end = input.selectionEnd;
+  if(typeof input.setRangeText === 'function'){
+    input.setRangeText(next,start,end,'end');
+  }else{
+    const pos = start + next.length;
+    setFieldValuePreservingSelection(input,input.value.slice(0,start)+next+input.value.slice(end),pos,pos);
+  }
+  try { input.dispatchEvent(new Event('input',{bubbles:true})); } catch(_){}
+}
+
+/* Explicit opt-in: Ctrl+Alt+Space converts the active Persian text field. */
+function handleHalfSpaceShortcut(event){
+  if(!(event && (event.ctrlKey||event.metaKey) && event.altKey &&
+       (event.code === 'Space' || event.key === ' '))) return;
+  const input = event.target;
+  if(!isHalfSpaceField(input)) return;
+  event.preventDefault();
+  const val = input.value;
+  if(!val) return;
+  const next = convertHalfSpaceText(val);
+  if(next === val) return;
+  setFieldValuePreservingSelection(input,next,input.selectionStart,input.selectionEnd);
+  try { input.dispatchEvent(new Event('input',{bubbles:true})); } catch(_){}
+  try { if(typeof toast === 'function') toast('نیم\u200Cفاصله اعمال شد'); } catch(_){}
 }
 
 function normalizeAllNumInputs(root){
@@ -240,7 +284,9 @@ function normalizeAllNumInputs(root){
 if (typeof document !== 'undefined') {
   document.addEventListener('input', handleNumericInput, true);
   document.addEventListener('change', handleNumericInput, true);
-  document.addEventListener('input', handleHalfSpaceInput, true);
+  document.addEventListener('input', handlePersianTextInput, true);
+  document.addEventListener('paste', handleHalfSpacePaste, true);
+  document.addEventListener('keydown', handleHalfSpaceShortcut, true);
   // Normalize pre-filled numeric inputs (rendered with English digits) to Persian digits.
   const _normObs = () => normalizeAllNumInputs(document);
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _normObs);

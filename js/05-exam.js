@@ -785,6 +785,10 @@ function openExamSettingsModal(id,draft){
     });
   }
   let dateKey=draft?.dateKey||exam.date;
+  const initialStart=draft&&draft.startMin!=null?draft.startMin:exam.startMin;
+  const initialEnd=draft&&draft.endMin!=null?draft.endMin:exam.endMin;
+  const startMin=initialStart!=null?+initialStart:8*60;
+  const endMin=initialEnd!=null?+initialEnd:Math.min(1439,startMin+(+state.settings.examDuration||3)*60);
   const subjectChoices=state.subjects.filter(subject=>exam.kind==='topical'?subject.type!=='other':subject.type==='specialized');
   let subjectOrder=Array.isArray(draft?.subjectOrder)
     ?draft.subjectOrder.filter(name=>subjectChoices.some(subject=>subject.name===name))
@@ -804,6 +808,10 @@ function openExamSettingsModal(id,draft){
     <input class="input" id="esExamName" value="${esc(draft?.name??exam.name)}">
     <label class="lbl">تاریخ</label>
     <button class="input text-right cursor-pointer" id="esExamDatePicker" type="button">${esc(keyLabel(dateKey))}　📅</button>
+    <div class="grid2 mt-12">
+      <div><label class="lbl mt-0">شروع آزمون</label><div class="time-pair" id="esStartWrap"></div></div>
+      <div><label class="lbl mt-0">پایان آزمون</label><div class="time-pair" id="esEndWrap"></div></div>
+    </div>
     ${exam.kind==='topical'?`<div class="lbl">درس‌های آزمون <small class="muted">درس‌ها را اضافه یا حذف و ترتیبشان را تنظیم کن.</small></div><div class="exam-subject-picker" id="esSubjectPicker"></div>`:''}
     <div class="err-sep"></div>
     <div class="err-sec-title">🔢 تعداد سوالات هر درس</div>
@@ -852,12 +860,16 @@ function openExamSettingsModal(id,draft){
   };
   const box=document.getElementById('examSettingsTopics');
   renderExamSettingsFields();
+  const startTp=mountTimePair('esStart',document.getElementById('esStartWrap'),{value:startMin});
+  const endTp=mountTimePair('esEnd',document.getElementById('esEndWrap'),{value:endMin});
   document.getElementById('esExamDatePicker').onclick=()=>{
     const counts={};
     document.querySelectorAll('.es-count-input').forEach(inp=>{counts[inp.dataset.subj]=Math.max(0,Math.min(200,readInt(inp.value,0)));});
     const savedDraft={
       name:document.getElementById('esExamName').value,
       dateKey,
+      startMin:startTp.get(),
+      endMin:endTp.get(),
       counts,
       selectedSubjects:subjectOrder.slice(),
       subjectOrder:subjectOrder.slice(),
@@ -871,6 +883,8 @@ function openExamSettingsModal(id,draft){
   };
   document.getElementById('esSave').onclick=()=>{
     if(!subjectOrder.length){toast('حداقل یک درس برای آزمون انتخاب کن');return;}
+    const newStart=startTp.get(),newEnd=endTp.get();
+    if(newStart==null||newEnd==null||newEnd<=newStart){toast('ساعت شروع و پایان آزمون را به درستی وارد کن');return;}
     const newCounts={};
     document.querySelectorAll('.es-count-input').forEach(inp=>{newCounts[inp.dataset.subj]=Math.max(0,Math.min(200,readInt(inp.value,0)));});
     const orderedQuestions=getSortedQuestions(exam);
@@ -886,6 +900,8 @@ function openExamSettingsModal(id,draft){
     });
     exam.name=document.getElementById('esExamName').value.trim()||'آزمون';
     exam.date=dateKey;
+    exam.startMin=newStart;
+    exam.endMin=newEnd;
     const tp={};
     Object.entries(examTopics).forEach(([k,v])=>{if(Array.isArray(v)&&v.length)tp[k]=v.slice();});
     exam.topics=tp;
@@ -904,6 +920,62 @@ function openExamSettingsModal(id,draft){
     if(currentExamId===id)closeExamDetail();
     if(document.getElementById('examCompareOverlay').classList.contains('show'))closeExamCompare(true);
     renderExamSection();renderDashboard();toast('آزمون حذف شد');
+  };
+}
+
+/* Quick time editor for an exam. Used by the timeline, the activity list and
+   the exam card so exam time can be changed after the exam is created. */
+function openExamTimeModal(examId,onDone,draft){
+  const exam=state.exams.find(e=>e.id===examId);
+  if(!exam){return;}
+  let dateKey=draft?.dateKey||exam.date||TODAY_KEY;
+  const initialStart=draft?.startMin!=null?draft.startMin:(exam.startMin!=null?exam.startMin:8*60);
+  const initialEnd=draft?.endMin!=null?draft.endMin:(exam.endMin!=null?exam.endMin:Math.min(1439,initialStart+(+state.settings.examDuration||3)*60));
+  openModal(`
+    <div class="modal-head">
+      <div class="card-title">⏱ ویرایش زمان آزمون</div>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <div class="fw-700 fs-13 mt-8">${esc(exam.name||state.settings.examName||'آزمون')}</div>
+    <label class="lbl mt-0">تاریخ</label>
+    <button class="input text-right cursor-pointer" id="etDatePicker" type="button">${esc(keyLabel(dateKey))}　📅</button>
+    <div class="grid2 mt-12">
+      <div><label class="lbl mt-0">شروع</label><div class="time-pair" id="etStartWrap"></div></div>
+      <div><label class="lbl mt-0">پایان</label><div class="time-pair" id="etEndWrap"></div></div>
+    </div>
+    <div class="row mt-16">
+      <button class="btn ghost" id="etFullSettings" type="button">تنظیمات کامل</button>
+      <button class="btn primary flex-1" id="etSave" type="button">ذخیره زمان</button>
+    </div>
+    <div class="mt-8 text-center"><button class="btn ghost" id="etDetails" type="button">مشاهده جزئیات آزمون</button></div>
+  `);
+  const startTp=mountTimePair('etStart',document.getElementById('etStartWrap'),{value:+initialStart});
+  const endTp=mountTimePair('etEnd',document.getElementById('etEndWrap'),{value:+initialEnd});
+  const currentDraft=()=>({dateKey,startMin:startTp.get(),endMin:endTp.get()});
+  document.getElementById('etDatePicker').onclick=()=>{
+    openJalaliDatePicker({title:'تاریخ آزمون',initialKey:dateKey,onPick:key=>openExamTimeModal(examId,onDone,{...currentDraft(),dateKey:key})});
+  };
+  document.getElementById('etFullSettings').onclick=()=>{
+    closeModal();
+    openExamSettingsModal(examId,currentDraft());
+  };
+  document.getElementById('etDetails').onclick=()=>{
+    closeModal();
+    if(typeof openExamDetail==='function')openExamDetail(examId);
+  };
+  document.getElementById('etSave').onclick=()=>{
+    const newStart=startTp.get(),newEnd=endTp.get();
+    if(newStart==null||newEnd==null||newEnd<=newStart){toast('ساعت شروع و پایان آزمون را به درستی وارد کن');return;}
+    exam.date=dateKey;
+    exam.startMin=newStart;
+    exam.endMin=newEnd;
+    save();closeModal();
+    renderExamSection();renderDashboard();
+    if(typeof renderPlan==='function')renderPlan();
+    if(typeof renderActivityList==='function')renderActivityList();
+    if(typeof renderTodayBoard==='function')renderTodayBoard();
+    if(typeof onDone==='function')onDone();
+    toast('زمان آزمون ذخیره شد ✓');
   };
 }
 function renderExamSettingsTopics(box,examTopics,subjects=state.subjects.filter(s=>s.type==='specialized')){

@@ -196,7 +196,8 @@ function actTodaySessions(){
 function renderTodayBoard(){
   const box=document.getElementById('actTodayBoard');
   if(!box) return;
-  const dayActs=state.activities.filter(a=>a.date===TODAY_KEY);
+  // Exam time is part of today's activity (countedActivities also adds exams).
+  const dayActs=countedActivities([TODAY_KEY]);
   const studyMin=sumMinutes(dayActs.filter(a=>a.subject!==OTHER_SUBJECT));
   const tb=testsBreakdown(dayActs);
   const sessions=actTodaySessions();
@@ -224,7 +225,9 @@ function renderTodayBoard(){
     ?renderAgendaGroup(untimedSessions,true)+renderAgendaGroup(timedSessions,false)
     :'<div class="act-empty-board">برای اضافه کردن برنامه برای امروز به <button type="button" class="act-plan-link" data-go-today-plan>بخش برنامه‌ریزی</button> برو.</div>';
 
-  const tiles=allSubjectsForSelect().filter(s=>s.name!==EXAM_SUBJECT).map(s=>{
+  const examActs=dayActs.filter(a=>a.isExamActivity);
+  const examTile=examActs.length?`<div class="act-subj-tile" style="--c:${subjColor(EXAM_SUBJECT)}"><span class="ast-dot"></span><div class="ast-main"><b>${esc(EXAM_SUBJECT)}</b><small>امروز ${hmTotalStr(sumMinutes(examActs))}${examActs.length>1?' • '+fa(examActs.length)+' آزمون':''}</small></div><button class="ast-play" type="button" data-exam-time="${esc(examActs[0].id.slice(5))}" title="ویرایش زمان آزمون">⏱</button></div>`:'';
+  const tiles=examTile+allSubjectsForSelect().filter(s=>s.name!==EXAM_SUBJECT).map(s=>{
     const isLive=live && s.name===actSubject;
     const mins=sumMinutes(dayActs.filter(a=>a.subject===s.name));
     const liveMins=isLive&&typeof getTotalStudyMs==='function'?Math.floor(getTotalStudyMs()/60000):0;
@@ -268,6 +271,11 @@ function renderTodayBoard(){
 const _actBoard=document.getElementById('actTodayBoard');
 if(_actBoard){
   _actBoard.addEventListener('click',(e)=>{
+    const examTime=e.target.closest('[data-exam-time]');
+    if(examTime){
+      if(typeof openExamTimeModal==='function')openExamTimeModal(examTime.dataset.examTime,()=>renderTodayBoard());
+      return;
+    }
     const open=e.target.closest('[data-act-open]');
     if(open){ openFocusMode(); return; }
     const start=e.target.closest('[data-act-start]');
@@ -519,7 +527,9 @@ function updateActivityToggleButton(dayCount){
 
 function renderActivityList(){
   // ⭐ Sort: date descending (newest first) + startMin ascending
-  const all=state.activities.slice().sort((a,b)=>{
+  // Exam time is shown as an activity here too, using the same source as stats.
+  const allKeys=[...new Set([...state.activities.map(a=>a.date),...state.exams.map(e=>e.date).filter(Boolean)])];
+  const all=countedActivities(allKeys).sort((a,b)=>{
     if(a.date!==b.date) return a.date>b.date?-1:1;
     return (a.startMin||0)-(b.startMin||0);
   });
@@ -570,7 +580,11 @@ function renderActivityList(){
       const topicLineHtml=showTopicLine
         ? (hasTopic?`<div class="act-agenda-topic">${esc(a.topic)}</div>`:`<div class="act-agenda-topic no-topic">بدون مبحث</div>`)
         : (isOther?`<div class="act-agenda-topic other-note">📌 سایر فعالیت</div>`:'');
-      html+=`<li class="act-agenda-item"><span class="act-agenda-dot" style="--c:${c}"></span><div class="act-agenda-card"><div class="act-agenda-top"><div class="min-w-0 flex-1"><div class="act-agenda-title">${esc(displayName)}</div>${topicLineHtml}</div><div class="act-agenda-actions"><button class="li-edit" data-edit="${a.id}">✎</button><button class="li-del" data-del="${a.id}">×</button></div></div><div class="act-agenda-sub">${sub}</div></div></li>`;
+      const examAttrs=a.isExamActivity?` data-exam-activity="${esc(a.id.slice(5))}"`:'';
+      const actions=a.isExamActivity
+        ? `<button class="li-edit" data-edit="${esc(a.id)}" title="ویرایش زمان آزمون">✎</button>`
+        : `<button class="li-edit" data-edit="${esc(a.id)}">✎</button><button class="li-del" data-del="${esc(a.id)}">×</button>`;
+      html+=`<li class="act-agenda-item${a.isExamActivity?' exam-agenda-item':''}"${examAttrs}><span class="act-agenda-dot" style="--c:${c}"></span><div class="act-agenda-card"><div class="act-agenda-top"><div class="min-w-0 flex-1"><div class="act-agenda-title">${a.isExamActivity?'📝 ':''}${esc(displayName)}</div>${topicLineHtml}</div><div class="act-agenda-actions">${actions}</div></div><div class="act-agenda-sub">${sub}</div></div></li>`;
     });
     if(actsInDay.length>50){
       html+=`<div class="act-more-chip" data-more-day="${k}">×${actsInDay.length-50} فعالیت دیگر + نمایش بیشتر</div>`;
@@ -579,9 +593,27 @@ function renderActivityList(){
   });
   box.innerHTML=html;
 }
+function refreshActivityViews(){
+  renderActivityList();renderDashboard();renderPlanCalendar();renderTodayBoard();
+  if(typeof renderWeeklyReport==='function')renderWeeklyReport();
+}
 document.getElementById('actList').addEventListener('click',(e)=>{
-  const ed=e.target.closest('[data-edit]');if(ed){const a=state.activities.find(x=>x.id===ed.dataset.edit);if(a)openEditActivityModal(a,()=>{renderActivityList();renderDashboard();renderPlanCalendar();renderTodayBoard();if(typeof renderWeeklyReport==='function') renderWeeklyReport();});return;}
-  const del=e.target.closest('[data-del]');if(del){state.activities=state.activities.filter(a=>a.id!==del.dataset.del);save();renderActivityList();renderDashboard();renderPlanCalendar();renderTodayBoard();if(typeof renderWeeklyReport==='function') renderWeeklyReport();toast('حذف شد');}
+  const examItem=e.target.closest('[data-exam-activity]');
+  if(examItem){
+    if(typeof openExamTimeModal==='function')openExamTimeModal(examItem.dataset.examActivity,refreshActivityViews);
+    return;
+  }
+  const ed=e.target.closest('[data-edit]');
+  if(ed){
+    if(ed.dataset.edit.startsWith('exam-')){
+      if(typeof openExamTimeModal==='function')openExamTimeModal(ed.dataset.edit.slice(5),refreshActivityViews);
+      return;
+    }
+    const a=state.activities.find(x=>x.id===ed.dataset.edit);
+    if(a)openEditActivityModal(a,refreshActivityViews);
+    return;
+  }
+  const del=e.target.closest('[data-del]');if(del){state.activities=state.activities.filter(a=>a.id!==del.dataset.del);save();refreshActivityViews();toast('حذف شد');}
 });
 
 /* ============ EDIT ACTIVITY ============ */
@@ -692,7 +724,14 @@ function openEditActivityModal(a,onDone,draft){
     }
   };
 }
-function openActivityInfo(id){const a=state.activities.find(x=>x.id===id);if(!a)return;openEditActivityModal(a,()=>{renderActivityList();renderDashboard();renderPlanCalendar();if(typeof renderWeeklyReport==='function') renderWeeklyReport();if(document.getElementById('view-plan').classList.contains('active'))renderBlocks();});}
+function openActivityInfo(id){
+  if(id&&id.startsWith('exam-')){
+    if(typeof openExamTimeModal==='function')openExamTimeModal(id.slice(5),refreshActivityViews);
+    return;
+  }
+  const a=state.activities.find(x=>x.id===id);if(!a)return;
+  openEditActivityModal(a,()=>{renderActivityList();renderDashboard();renderPlanCalendar();if(typeof renderWeeklyReport==='function') renderWeeklyReport();if(document.getElementById('view-plan').classList.contains('active'))renderBlocks();});
+}
 
 /* ============================================================
    SLEEP

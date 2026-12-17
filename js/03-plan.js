@@ -879,6 +879,8 @@ function bindCardsInContainer(container) {
   container.querySelectorAll('.tl-exam[data-exam-id], .wv-exam[data-exam-id]').forEach(el => {
     el.addEventListener('click', (e) => {
       e.stopPropagation();
+      // Exam blocks on the timeline are exam activities: open their time editor.
+      if (typeof openExamTimeModal === 'function') { openExamTimeModal(el.dataset.examId); return; }
       if (typeof openExamDetail === 'function') openExamDetail(el.dataset.examId);
     });
   });

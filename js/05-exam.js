@@ -1595,7 +1595,7 @@ function noteQuestionCardHTML(exam,q){
       <span class="note-topic">${esc((q.topics||[]).join(' + ')||'بدون مبحث')}</span>
       <span class="nc-save-indicator" data-save-indicator="${q.id}" aria-live="polite"></span>
       <button type="button" class="note-star-toggle ${starClass}" data-star-qid="${q.id}" title="ستاره\u200cدار">⭐</button>
-      <button type="button" class="note-expand-btn" data-expand-qid="${q.id}" title="ویرایش کامل">✎</button>
+      <button type="button" class="note-expand-btn" data-expand-qid="${q.id}" title="باز کردن در تحلیل آزمون">↗</button>
       <button type="button" class="note-del" data-note-del="${q.id}" title="پنهان">×</button>
     </div>
     <div class="note-analysis-main">
@@ -1681,7 +1681,7 @@ function bindNoteItemHandlers(exam,box,item){
   const star=item.querySelector('[data-star-qid]');
   if(star)star.onclick=(e)=>{e.stopPropagation();q.starred=!q.starred;refresh(false);};
   const expand=item.querySelector('[data-expand-qid]');
-  if(expand)expand.onclick=(e)=>{e.stopPropagation();openQuestionNoteEditor(examId,questionId);};
+  if(expand)expand.onclick=(e)=>{e.stopPropagation();openExamQuestionInAnalysis(examId,questionId);};
   const del=item.querySelector('[data-note-del]');
   if(del)del.onclick=(e)=>{e.stopPropagation();q.noteHidden=true;q.ts=Date.now();save();renderExamNotesTab(exam,box);toast('پنهان شد');};
 
@@ -1807,6 +1807,37 @@ function renderExamNotesTab(exam,box){
     renderExamNotesTab(exam,box);
   });
   box.querySelectorAll('.note-item').forEach(item=>bindNoteItemHandlers(exam,box,item));
+}
+
+function openExamQuestionInAnalysis(examId,qId){
+  const exam=state.exams.find(e=>e.id===examId);
+  if(!exam){toast('آزمون پیدا نشد');return;}
+  const question=exam.questions.find(x=>x.id===qId);
+  if(!question){toast('سوال پیدا نشد');return;}
+  currentExamId=examId;
+  examMainTab='analysis';
+  examAnswerMode=false;
+  notesSubject=question.subject||'';
+  notesQuestionId=question.id;
+  const st=qStatus(question);
+  const hasNote=!!(question.note&&question.note.trim());
+  /* Default per-exam analysis list already includes wrong/blank and correct
+     questions that have notes. Correct questions without notes (type-only) are
+     available from the "add correct note" picker. */
+  notesShowingCorrectQuestions = st==='correct' && !hasNote;
+  renderExamOverlay();
+  document.getElementById('examOverlay').style.display='block';
+  document.body.classList.add('exam-detail-open');
+  document.getElementById('examOverlayBody').scrollTop=0;
+  requestAnimationFrame(()=>{
+    const body=document.getElementById('examOverlayBody');
+    const card=body&&body.querySelector(`.note-item[data-qid="${CSS.escape(question.id)}"]`);
+    if(card){
+      card.scrollIntoView({behavior:'smooth',block:'center'});
+      card.classList.add('note-item-focus');
+      setTimeout(()=>card.classList.remove('note-item-focus'),1200);
+    }
+  });
 }
 
 /* ============ QUESTION NOTE EDITOR ============ */
@@ -2239,16 +2270,16 @@ function renderGlobalAnalysis(){
       const specialTagsHtml=(q.specialTags||[]).map(tid=>{const tag=getErr(tid);if(!tag)return'';return `<span class="ac-err violet">⭐ ${esc(tag.label)}</span>`;}).join('');
       const typeBadges=(q.questionTypes||[]).map(tid=>
         `<span class="ac-type">🎯 ${esc(questionTypeLabel(tid,q.subject))}</span>`).join('');
-      const starBadge = q.starred ? '<span class="ac-err star">⭐</span>' : '';
+      const starBadge = q.starred ? '<span class="ac-star" title="نشان‌دار">⭐</span>' : '';
       const hasQ = q.questionText && q.questionText.trim();
       const hasA = q.answerText && q.answerText.trim();
       const options=Array.isArray(q.options)?q.options.slice():[];
       const caseItems=Array.isArray(q.caseItems)?q.caseItems.filter(item=>String(item||'').trim()):[];
       const correct=Array.isArray(q.correctOptions)?q.correctOptions:[];
       let qaBlock = '';
-      if(hasQ){qaBlock += `<div class="ac-question-block"><div class="ac-q-label">📋 سوال</div><div class="ac-q-text">${esc(q.questionText)}</div></div>`;}
+      if(hasQ){qaBlock += `<div class="ac-question-block"><div class="ac-q-label">📋 صورت سوال</div><div class="ac-q-text">${esc(q.questionText)}</div></div>`;}
       if(caseItems.length){
-        qaBlock+=`<div class="ac-case-items"><div class="ac-q-label">📋 موارد سوال (${fa(caseItems.length)})</div>${caseItems.map((item,i)=>`<div class="ac-case-item"><b>${fa(i+1)}.</b> ${esc(item)}</div>`).join('')}</div>`;
+        qaBlock+=`<div class="ac-case-items"><div class="ac-q-label">📋 موارد (${fa(caseItems.length)})</div>${caseItems.map((item,i)=>`<div class="ac-case-item"><b>${fa(i+1)}.</b> ${esc(item)}</div>`).join('')}</div>`;
       }
       if(options.length){
         qaBlock+=`<div class="ac-options">${options.map((text,i)=>{
@@ -2257,21 +2288,25 @@ function renderGlobalAnalysis(){
         }).join('')}</div>`;
       }
       if(hasA){qaBlock += `<button type="button" class="ac-show-answer" data-show-answer="${q.id}">👁️ نمایش پاسخ</button><div class="ac-answer-content hidden" data-answer-for="${q.id}">${esc(q.answerText)}</div>`;}
-      return`<div class="analysis-card" data-qid="${q.id}" data-exam-id="${q._examId}">
+      const noteText=q.note&&q.note.trim()?esc(q.note):'';
+      const hasTags=tagRelevant&&(errsAll.length||specialTagsHtml||subTagsShow.length||solvableBadge);
+      const hasTypes=!!typeBadges;
+      return`<div class="analysis-card" data-qid="${q.id}" data-exam-id="${q._examId}" role="button" tabindex="0">
         <div class="ac-head">
-          ${starBadge}
-          <span class="ac-num" style="background:linear-gradient(135deg,${color},${color}aa)">${fa(q.number)}</span>
           <span class="ac-subj" style="color:${color}">${esc(q.subject)}</span>
+          <span class="ac-topic ac-topic-main">${esc(q.topics.join(' + ')||'بدون مبحث')}</span>
           ${q.grade?`<span class="ac-grade">${esc(q.grade)}</span>`:''}
-          <span class="ac-topic">${esc(q.topics.join(' + ')||'بدون مبحث')}</span>
-          ${typeBadges}
           <span class="st ${st}">${STATUS_LABEL[st]}</span>
-          <button type="button" class="ac-edit-btn" data-edit-qid="${q.id}" data-edit-exam="${q._examId}" title="ویرایش">✎</button>
+          ${starBadge}
         </div>
-        <div class="ac-exam-line">📝 ${esc(q._examName)}</div>
-        ${tagRelevant&&(errsAll.length||specialTagsHtml||subTagsShow.length||solvableBadge)?`<div class="ac-errs">${errsAll.length?`<span class="ac-err-group">عمومی</span>${errsAll.map(e=>`<span class="ac-err" style="color:${e.color};border-color:${e.color}66;background:${e.color}18">${esc(e.label)}</span>`).join('')}`:''}${solvableBadge}${subTagsShow.join('')}${specialTagsHtml?`<span class="ac-err-group">تخصصی</span>${specialTagsHtml}`:''}</div>`:''}
+        ${noteText?`<div class="ac-note ac-note-main">${noteText}</div>`:''}
+        ${hasTypes?`<div class="ac-types">${typeBadges}</div>`:''}
+        ${hasTags?`<div class="ac-errs ac-errs-compact">${errsAll.map(e=>`<span class="ac-err" style="color:${e.color};border-color:${e.color}66;background:${e.color}18">${esc(e.label)}</span>`).join('')}${solvableBadge}${subTagsShow.join('')}${specialTagsHtml}</div>`:''}
         ${qaBlock}
-        ${q.note&&q.note.trim()?`<div class="ac-note">${esc(q.note)}</div>`:''}
+        <div class="ac-foot">
+          <span class="ac-exam-line">📝 ${esc(q._examName)}</span>
+          <span class="ac-qref">سوال ${fa(q.number)}</span>
+        </div>
       </div>`;
     }).join('');
     html+='</div>';
@@ -2296,8 +2331,14 @@ function renderGlobalAnalysis(){
     renderGlobalAnalysis();
   };
   body.querySelectorAll('[data-show-answer]').forEach(btn=>{btn.onclick=(e)=>{e.stopPropagation();const ansEl=body.querySelector(`[data-answer-for="${btn.dataset.showAnswer}"]`);if(ansEl)ansEl.classList.toggle('hidden');};});
-  body.querySelectorAll('[data-edit-qid]').forEach(btn=>{btn.onclick=(e)=>{e.stopPropagation();openQuestionNoteEditor(btn.dataset.editExam,btn.dataset.editQid);};});
-  body.querySelectorAll('.analysis-card').forEach(card=>{card.onclick=(e)=>{if(e.target.closest('button,[data-show-answer]'))return;openQuestionNoteEditor(card.dataset.examId,card.dataset.qid);};});
+  const openFromCard=(card)=>{
+    if(!card)return;
+    openExamQuestionInAnalysis(card.dataset.examId,card.dataset.qid);
+  };
+  body.querySelectorAll('.analysis-card').forEach(card=>{
+    card.onclick=(e)=>{if(e.target.closest('button,[data-show-answer],a,input,textarea,select,label'))return;openFromCard(card);};
+    card.onkeydown=(e)=>{if(e.key==='Enter'||e.key===' '){if(e.target.closest('button,[data-show-answer],a,input,textarea,select,label'))return;e.preventDefault();openFromCard(card);}};
+  });
 }
 
 /* ============ EXAM COMPARE ============ */

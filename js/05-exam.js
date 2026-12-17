@@ -116,7 +116,7 @@ function applyExamViewMode(){
   const filterToggle=document.getElementById('gaFilterToggle');
   if(filterToggle)filterToggle.hidden=!isAnalysis;
 
-  if(isAnalysis)renderGlobalAnalysis();
+  if(isAnalysis)renderGlobalAnalysis(true);
 }
 
 function examNoteInfoClass(question){
@@ -381,6 +381,30 @@ if(_gaFilterBackdrop)_gaFilterBackdrop.onclick=()=>setAnalysisFilterOpen(false);
 (function initAnalysisFilterState(){
   const d=document.getElementById('gaFilterDetails');
   if(d)d.open=window.innerWidth>=768;
+})();
+
+/* Breakpoint changes used to leave mobile-only state behind (closed filter
+   details, open drawer classes, stale mobile/desktop markup). Re-sync it and
+   repaint the active panel so resizing no longer needs a manual refresh. */
+(function initResponsiveExamPanels(){
+  const mq=window.matchMedia('(max-width:767px)');
+  const sync=()=>{
+    const details=document.getElementById('gaFilterDetails');
+    if(details)details.open=!mq.matches;
+    setExamSidebarOpen(false);
+    setAnalysisFilterOpen(false);
+    const view=document.getElementById('view-exam');
+    if(!view||!view.classList.contains('active'))return;
+    const overlay=document.getElementById('examOverlay');
+    if(currentExamId&&overlay&&overlay.style.display==='block'){
+      renderExamOverlay();
+      return;
+    }
+    if(examViewMode==='analysis')renderGlobalAnalysis(true);
+    else renderExamSection();
+  };
+  if(mq.addEventListener)mq.addEventListener('change',sync);
+  else if(mq.addListener)mq.addListener(sync);
 })();
 
 function examCardHTML(e){
@@ -704,12 +728,38 @@ function openExamDetail(id){
 }
 function closeExamDetail(){
   setAnalysisFilterOpen(false);
+  if(examAnswerMode){save();examAnswerMode=false;}
+  const answerBtn=document.getElementById('examAnswerEditBtn');
+  if(answerBtn)answerBtn.hidden=true;
   document.getElementById('examOverlay').style.display='none';
   document.body.classList.remove('exam-detail-open');
   currentExamId=null;
   renderExamSection();renderDashboard();
 }
 document.getElementById('closeExamOverlay').onclick=closeExamDetail;
+
+/* The answer editor is a small icon next to the exam settings button so the
+   analysis workspace never loses space to a large action button. */
+function bindExamAnswerEditButton(exam){
+  const btn=document.getElementById('examAnswerEditBtn');
+  if(!btn)return;
+  btn.hidden=false;
+  btn.classList.toggle('exam-on',examAnswerMode);
+  btn.textContent=examAnswerMode?'✓':'⌨️';
+  btn.title=examAnswerMode?'ذخیره پاسخها':'ویرایش پاسخها';
+  btn.setAttribute('aria-label',btn.title);
+  btn.onclick=()=>{
+    if(examAnswerMode){
+      save();
+      examAnswerMode=false;
+      toast('پاسخها ذخیره شد ✓');
+    }else{
+      examCursorIndex=0;
+      examAnswerMode=true;
+    }
+    renderExamOverlay();
+  };
+}
 
 function renderExamOverlay(){
   const exam=state.exams.find(e=>e.id===currentExamId);
@@ -722,6 +772,7 @@ function renderExamOverlay(){
   const answerLine = eligibleCount>0&&answered>0 ? ` • ${fa(answered)}/${fa(eligibleCount)} • ${analysisPercent(answered,eligibleCount)} پاسخ ثبت شده` : '';
   document.getElementById('examOverlaySub').textContent=`${keyLabel(exam.date)} • ${minToStr(exam.startMin)} تا ${minToStr(exam.endMin)}${answerLine}`;
   document.getElementById('examSettingsBtn').onclick=()=>openExamSettingsModal(exam.id);
+  bindExamAnswerEditButton(exam);
   const body=document.getElementById('examOverlayBody');
   body.innerHTML=`
     <div class="exam-detail-layout${examMainTab==='results'?' show-results':''}">
@@ -744,35 +795,12 @@ function renderExamAnalysisTab(exam,box){
     box.innerHTML=`
       <div class="empty-state lg">
         <b>📝 هنوز پاسخی ثبت نشده</b>
-        بعد از ثبت پاسخ سوال‌های آزمون، تحلیل در این بخش فعال می‌شود.
-        <div class="mt-16"><button class="btn exam" id="enterExamAnswersBtn">⌨️ ثبت پاسخ آزمون</button></div>
+        برای ثبت پاسخها، روی دکمه ⌨️ کنار تنظیمات آزمون بزن.
       </div>
     `;
-    document.getElementById('enterExamAnswersBtn').onclick=()=>{
-      examCursorIndex=0;
-      examAnswerMode=true;
-      renderExamOverlay();
-    };
     return;
   }
-  box.innerHTML=`
-    <div class="exam-answer-actions">
-      <button class="btn exam" id="examAnswerModeBtn">${examAnswerMode?'✓ ذخیره پاسخ‌ها':'✎ ویرایش پاسخ‌ها'}</button>
-    </div>
-    <div id="examAnalysisBody"></div>
-  `;
-  document.getElementById('examAnswerModeBtn').onclick=()=>{
-    if(examAnswerMode){
-      save();
-      examAnswerMode=false;
-      renderExamOverlay();
-      toast('پاسخ‌ها ذخیره شد ✓');
-      return;
-    }
-    examCursorIndex=0;
-    examAnswerMode=true;
-    renderExamOverlay();
-  };
+  box.innerHTML='<div id="examAnalysisBody"></div>';
   const analysisBody=document.getElementById('examAnalysisBody');
   if(examAnswerMode){
     renderExamInputTab(exam,analysisBody);
@@ -1090,20 +1118,28 @@ function renderExamInputTab(exam,box){
   });
   html+=`<div class="sheet-grid">${gridHtml}</div>`;
   box.innerHTML=html;
-  const refreshInputState=()=>{
+  /* Only the row that changed is rewritten. The old version updated every row
+     on each answer, which became visibly laggy on large exams. */
+  const refreshInputState=(changed,all)=>{
     let excluded=0;
     let eligible=0;
-    const answered=sorted.filter(question=>{
+    let c=0;
+    let w=0;
+    let b=0;
+    sorted.forEach(question=>{
       const status=qStatus(question);
-      if(status==='excluded'){excluded++;return false;}
+      if(status==='excluded'){excluded++;return;}
       eligible++;
-      return isExamQuestionAnswered(question);
+      if(status==='correct')c++;
+      else if(status==='wrong')w++;
+      else if(status==='blank')b++;
     });
-    const c=answered.filter(q=>qStatus(q)==='correct').length;
-    const w=answered.filter(q=>qStatus(q)==='wrong').length;
-    const b=answered.filter(q=>qStatus(q)==='blank').length;
+    const answered=c+w+b;
     box.querySelector('.fast-summary').innerHTML=`<span>پاسخ‌داده‌شده: <b>${fa(answered.length)}</b>/${fa(eligible)}</span><span class="text-ok">✓ <b>${fa(c)}</b></span><span class="text-rose">✗ <b>${fa(w)}</b></span><span class="text-soft">ن <b>${fa(b)}</b></span><span class="exam-excluded-count">👻 گوست: <b>${fa(excluded)}</b></span>`;
-    box.querySelectorAll('.ist-row').forEach(row=>{
+    const rowsToUpdate=all
+      ?[...box.querySelectorAll('.ist-row')]
+      :(changed?[...box.querySelectorAll('.ist-row')].filter(row=>row.dataset.qid===changed.id):[]);
+    rowsToUpdate.forEach(row=>{
       const question=questionById.get(row.dataset.qid);
       if(!question)return;
       const status=qStatus(question);
@@ -1126,7 +1162,7 @@ function renderExamInputTab(exam,box){
       if(cursor)cursor.scrollIntoView({block:'nearest',inline:'nearest'});
     }
   };
-  refreshInputState();
+  refreshInputState(null,true);
   document.getElementById('kbToggleBtn').onclick=()=>{examKeyboardMode=!examKeyboardMode;renderExamOverlay();};
   box.addEventListener('click',e=>{
     const button=e.target.closest('.ist-b');
@@ -1141,7 +1177,7 @@ function renderExamInputTab(exam,box){
       question.status=question.status===nextStatus?'pending':nextStatus;
       if(qStatus(question)==='correct'){question.errorTypes=[];question.errorDetails={};question.reviewSolvable=null;question.figureRef='';}
       renumberExamQuestions(exam);
-      question.ts=Date.now();syncExamResultsFromAnswers(exam);save();refreshInputState();
+      question.ts=Date.now();syncExamResultsFromAnswers(exam);save();refreshInputState(question);
       return;
     }
     const row=e.target.closest('.ist-row');
@@ -1151,9 +1187,9 @@ function renderExamInputTab(exam,box){
     }
   });
   const bulk=document.getElementById('bulkCorrectBtn');
-  if(bulk)bulk.onclick=()=>{exam.questions.filter(q=>qStatus(q)==='pending').forEach(q=>{q.status='correct';q.ts=Date.now();});syncExamResultsFromAnswers(exam);save();refreshInputState();toast('ثبت شد');};
+  if(bulk)bulk.onclick=()=>{exam.questions.filter(q=>qStatus(q)==='pending').forEach(q=>{q.status='correct';q.ts=Date.now();});syncExamResultsFromAnswers(exam);save();refreshInputState(null,true);toast('ثبت شد');};
   const reset=document.getElementById('resetInputBtn');
-  if(reset)reset.onclick=()=>{if(!confirm('همه پاسخ‌ها ریست شوند؟'))return;exam.questions.forEach(q=>{q.status='pending';q.reviewSolvable=null;q.ts=Date.now();});renumberExamQuestions(exam);syncExamResultsFromAnswers(exam);save();refreshInputState();toast('ریست شد');};
+  if(reset)reset.onclick=()=>{if(!confirm('همه پاسخ‌ها ریست شوند؟'))return;exam.questions.forEach(q=>{q.status='pending';q.reviewSolvable=null;q.ts=Date.now();});renumberExamQuestions(exam);syncExamResultsFromAnswers(exam);save();refreshInputState(null,true);toast('ریست شد');};
   box.refreshExamInputState=refreshInputState;
 }
 
@@ -1997,9 +2033,9 @@ document.addEventListener('keydown',(e)=>{
   if(document.getElementById('modalBackdrop').classList.contains('show'))return;
   const exam=state.exams.find(x=>x.id===currentExamId);if(!exam)return;
   const sorted=getSortedQuestions(exam);if(!sorted.length)return;
-  const refreshInputState=()=>{
+  const refreshInputState=(question)=>{
     const box=document.getElementById('examAnalysisBody');
-    if(box&&typeof box.refreshExamInputState==='function')box.refreshExamInputState();
+    if(box&&typeof box.refreshExamInputState==='function')box.refreshExamInputState(question);
   };
   let action=null;
   if(e.code==='Digit1'||e.code==='Numpad1')action='blank';
@@ -2013,7 +2049,7 @@ document.addEventListener('keydown',(e)=>{
   q.status=action;if(action==='correct'){q.errorTypes=[];q.errorDetails={};q.reviewSolvable=null;}q.ts=Date.now();
   renumberExamQuestions(exam);
   if(examCursorIndex<sorted.length-1)examCursorIndex++;
-  syncExamResultsFromAnswers(exam);save();refreshInputState();
+  syncExamResultsFromAnswers(exam);save();refreshInputState(q);
 });
 
 /* ============ RESULTS MODAL ============ */
@@ -2145,7 +2181,13 @@ function qHasAnalysisContent(q){
   return Array.isArray(q.questionTypes)&&q.questionTypes.length>0;
 }
 
-function renderGlobalAnalysis(){
+/* Rendering every analysed question at once makes long exams unusable. Show a
+   small page first and let the user request more explicitly. */
+const GA_PAGE_SIZE=40;
+let gaVisibleCount=GA_PAGE_SIZE;
+
+function renderGlobalAnalysis(resetPaging){
+  if(resetPaging)gaVisibleCount=GA_PAGE_SIZE;
   const body=document.getElementById('gaBody');
   const filterBox=document.getElementById('analysisFilterBox');
   if(!body||!filterBox)return;
@@ -2243,9 +2285,11 @@ function renderGlobalAnalysis(){
   if(!qs.length)html+='<div class="empty-state"><b>سوالی نیست</b></div>';
   else{
     qs.sort((a,b)=>{if(a._examDate!==b._examDate)return a._examDate<b._examDate?1:-1;return a.number-b.number;});
+    const visibleQs=qs.slice(0,gaVisibleCount);
     html+='<div class="d-flex flex-col gap-8">';
-    html+=qs.map(q=>{
+    html+=visibleQs.map(q=>{
       const st=qStatus(q);const color=subjColor(q.subject);
+      const qaKey=`${q._examId}_${q.id}`;
       const tagRelevant=st==='wrong'||st==='blank';
       const errsAll=(q.errorTypes||[]).map(t=>({id:t,label:errLabel(t),color:errColor(t)})).filter(x=>getErr(x.id));
 
@@ -2287,11 +2331,12 @@ function renderGlobalAnalysis(){
           return `<div class="ac-option-line ${correct.includes(i)?'correct':''}">${mark} ${esc(text||'—')}${correct.includes(i)?' ✓':''}</div>`;
         }).join('')}</div>`;
       }
-      if(hasA){qaBlock += `<button type="button" class="ac-show-answer" data-show-answer="${q.id}">👁️ نمایش پاسخ</button><div class="ac-answer-content hidden" data-answer-for="${q.id}">${esc(q.answerText)}</div>`;}
+      if(hasA){qaBlock += `<button type="button" class="ac-show-answer" data-show-answer="${qaKey}">👁️ نمایش پاسخ</button><div class="ac-answer-content hidden" data-answer-for="${qaKey}">${esc(q.answerText)}</div>`;}
+      const hasQa=!!qaBlock;
       const noteText=q.note&&q.note.trim()?esc(q.note):'';
       const hasTags=tagRelevant&&(errsAll.length||specialTagsHtml||subTagsShow.length||solvableBadge);
       const hasTypes=!!typeBadges;
-      return`<div class="analysis-card" data-qid="${q.id}" data-exam-id="${q._examId}" role="button" tabindex="0">
+      return`<div class="analysis-card" data-qid="${q.id}" data-exam-id="${q._examId}">
         <div class="ac-head">
           <span class="ac-subj" style="color:${color}">${esc(q.subject)}</span>
           <span class="ac-topic ac-topic-main">${esc(q.topics.join(' + ')||'بدون مبحث')}</span>
@@ -2302,14 +2347,20 @@ function renderGlobalAnalysis(){
         ${noteText?`<div class="ac-note ac-note-main">${noteText}</div>`:''}
         ${hasTypes?`<div class="ac-types">${typeBadges}</div>`:''}
         ${hasTags?`<div class="ac-errs ac-errs-compact">${errsAll.map(e=>`<span class="ac-err" style="color:${e.color};border-color:${e.color}66;background:${e.color}18">${esc(e.label)}</span>`).join('')}${solvableBadge}${subTagsShow.join('')}${specialTagsHtml}</div>`:''}
-        ${qaBlock}
+        ${hasQa?`<div class="ac-qa-wrap hidden" data-qa-for="${qaKey}">${qaBlock}</div>`:''}
         <div class="ac-foot">
           <span class="ac-exam-line">📝 ${esc(q._examName)}</span>
           <span class="ac-qref">سوال ${fa(q.number)}</span>
+          ${hasQa?`<button type="button" class="ac-qa-toggle" data-toggle-qa="${qaKey}" title="نمایش صورت سوال" aria-label="نمایش صورت سوال">📋</button>`:''}
+          <button type="button" class="ac-edit-btn" data-edit-qid="${q.id}" data-edit-exam="${q._examId}" title="ویرایش سوال در تحلیل آزمون" aria-label="ویرایش سوال">✎</button>
         </div>
       </div>`;
     }).join('');
     html+='</div>';
+    const remaining=qs.length-visibleQs.length;
+    if(remaining>0){
+      html+=`<button type="button" class="mini-btn ga-more-btn" data-ga-more>نمایش ${fa(Math.min(GA_PAGE_SIZE,remaining))} مورد دیگر <span>(${fa(remaining)} باقی)</span></button>`;
+    }
   }
   body.innerHTML=html;
   filterBox.querySelectorAll('[data-f]').forEach(chipEl=>{chipEl.onclick=()=>{
@@ -2317,28 +2368,34 @@ function renderGlobalAnalysis(){
     f[key]=val;
     if(key==='subject'){f.error='';f.subErrors.clear();f.topic='';f.grade='';f.specialTag='';f.questionType='';}
     if(key==='error')f.subErrors.clear();
-    renderGlobalAnalysis();
+    renderGlobalAnalysis(true);
   };});
-  filterBox.querySelectorAll('[data-st]').forEach(chipEl=>{chipEl.onclick=()=>{const s=chipEl.dataset.st;if(f.statuses.has(s))f.statuses.delete(s);else f.statuses.add(s);renderGlobalAnalysis();};});
-  filterBox.querySelectorAll('[data-quick]').forEach(chipEl=>{chipEl.onclick=()=>{const k=chipEl.dataset.quick;if(k==='starred')f.showStarred=!f.showStarred;else if(k==='hasNote')f.showHasNote=!f.showHasNote;else if(k==='hasQuestion')f.showHasQuestion=!f.showHasQuestion;renderGlobalAnalysis();};});
-  filterBox.querySelectorAll('[data-sub-error]').forEach(chipEl=>{chipEl.onclick=()=>{const value=chipEl.dataset.subError;if(f.subErrors.has(value))f.subErrors.delete(value);else f.subErrors.add(value);renderGlobalAnalysis();};});
-  filterBox.querySelectorAll('[data-special]').forEach(chipEl=>{chipEl.onclick=()=>{f.specialTag=chipEl.dataset.special;renderGlobalAnalysis();};});
+  filterBox.querySelectorAll('[data-st]').forEach(chipEl=>{chipEl.onclick=()=>{const s=chipEl.dataset.st;if(f.statuses.has(s))f.statuses.delete(s);else f.statuses.add(s);renderGlobalAnalysis(true);};});
+  filterBox.querySelectorAll('[data-quick]').forEach(chipEl=>{chipEl.onclick=()=>{const k=chipEl.dataset.quick;if(k==='starred')f.showStarred=!f.showStarred;else if(k==='hasNote')f.showHasNote=!f.showHasNote;else if(k==='hasQuestion')f.showHasQuestion=!f.showHasQuestion;renderGlobalAnalysis(true);};});
+  filterBox.querySelectorAll('[data-sub-error]').forEach(chipEl=>{chipEl.onclick=()=>{const value=chipEl.dataset.subError;if(f.subErrors.has(value))f.subErrors.delete(value);else f.subErrors.add(value);renderGlobalAnalysis(true);};});
+  filterBox.querySelectorAll('[data-special]').forEach(chipEl=>{chipEl.onclick=()=>{f.specialTag=chipEl.dataset.special;renderGlobalAnalysis(true);};});
   const resetFilters=filterBox.querySelector('[data-reset-filters]');
   if(resetFilters)resetFilters.onclick=()=>{
     f.exam='';f.subject='';f.grade='';f.topic='';f.questionType='';
     f.statuses.clear();f.error='';f.subErrors.clear();f.specialTag='';
     f.showStarred=false;f.showHasNote=false;f.showHasQuestion=false;
-    renderGlobalAnalysis();
+    renderGlobalAnalysis(true);
   };
   body.querySelectorAll('[data-show-answer]').forEach(btn=>{btn.onclick=(e)=>{e.stopPropagation();const ansEl=body.querySelector(`[data-answer-for="${btn.dataset.showAnswer}"]`);if(ansEl)ansEl.classList.toggle('hidden');};});
-  const openFromCard=(card)=>{
-    if(!card)return;
-    openExamQuestionInAnalysis(card.dataset.examId,card.dataset.qid);
-  };
-  body.querySelectorAll('.analysis-card').forEach(card=>{
-    card.onclick=(e)=>{if(e.target.closest('button,[data-show-answer],a,input,textarea,select,label'))return;openFromCard(card);};
-    card.onkeydown=(e)=>{if(e.key==='Enter'||e.key===' '){if(e.target.closest('button,[data-show-answer],a,input,textarea,select,label'))return;e.preventDefault();openFromCard(card);}};
-  });
+  body.querySelectorAll('[data-toggle-qa]').forEach(btn=>{btn.onclick=(e)=>{
+    e.stopPropagation();
+    const wrap=body.querySelector(`[data-qa-for="${btn.dataset.toggleQa}"]`);
+    if(!wrap)return;
+    const opened=wrap.classList.toggle('hidden')===false;
+    btn.setAttribute('aria-label',opened?'پنهان کردن صورت سوال':'نمایش صورت سوال');
+    btn.title=btn.getAttribute('aria-label');
+  };});
+  body.querySelectorAll('[data-edit-qid]').forEach(btn=>{btn.onclick=(e)=>{
+    e.stopPropagation();
+    openExamQuestionInAnalysis(btn.dataset.editExam,btn.dataset.editQid);
+  };});
+  const more=body.querySelector('[data-ga-more]');
+  if(more)more.onclick=()=>{gaVisibleCount+=GA_PAGE_SIZE;renderGlobalAnalysis();};
 }
 
 /* ============ EXAM COMPARE ============ */

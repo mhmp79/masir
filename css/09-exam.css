@@ -225,6 +225,7 @@ body.exam-detail-open #view-exam #examOverlay { display: flex !important; }
   cursor: pointer; transition: transform .15s, background .15s;
   flex: 0 0 auto; line-height: 1;
 }
+#examOverlay .exam-ov-icon-btn[hidden] { display: none !important; }
 #examOverlay .exam-ov-icon-btn:active { transform: scale(.94); }
 #examOverlay .exam-ov-icon-btn-settings {
   border: 1px solid rgba(34,211,238,.35);
@@ -232,6 +233,18 @@ body.exam-detail-open #view-exam #examOverlay { display: flex !important; }
   color: #4de2f5;
 }
 #examOverlay .exam-ov-icon-btn-settings:hover { background: rgba(34,211,238,.22); }
+#examOverlay .exam-ov-icon-btn-answer {
+  border: 1px solid rgba(234,179,8,.38);
+  background: rgba(234,179,8,.12);
+  color: #fde68a;
+  font-size: 13px;
+}
+#examOverlay .exam-ov-icon-btn-answer:hover { background: rgba(234,179,8,.22); }
+#examOverlay .exam-ov-icon-btn-answer.exam-on {
+  border-color: rgba(16,185,129,.55);
+  background: rgba(16,185,129,.20);
+  color: #a7f3d0;
+}
 #examOverlay .exam-ov-icon-btn-close {
   border: 1px solid rgba(244,63,94,.35);
   background: rgba(244,63,94,.12);
@@ -532,6 +545,8 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
   background: rgba(255,255,255,.04);
   border: 1px solid rgba(255,255,255,.08);
   border-radius: 9px; padding: 8px 9px; margin-bottom: 5px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 230px;
 }
 .note-item-focus{
   box-shadow:0 0 0 2px rgba(124,92,255,.55), 0 16px 30px -18px rgba(124,92,255,.55);
@@ -669,7 +684,10 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
   background: rgba(255,255,255,.04);
   border: 1px solid rgba(255,255,255,.08);
   border-radius: 16px; padding: 14px 16px; margin-bottom: 10px;
-  cursor: pointer; position: relative; transition: .15s;
+  position: relative; transition: .15s;
+  /* Skip layout/paint for offscreen cards in long analyses. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 170px;
 }
 .analysis-card:hover {
   background: rgba(255,255,255,.075);
@@ -692,7 +710,7 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
   font-weight: 700; border: 1px solid rgba(34,211,238,.2);
 }
 .ac-topic { font-size: 11px; color: #cbd3e8; min-width: 0; overflow-wrap: anywhere; }
-.ac-topic-main{font-size:14px;font-weight:800;color:#f3f5ff;flex:1}
+.ac-topic-main{font-size:12px;font-weight:800;color:#eef1ff;flex:1}
 .ac-star{font-size:12px;opacity:.9}
 .ac-types{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .ac-type{
@@ -711,10 +729,10 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
   border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .ac-note-main{
-  font-size:15px;line-height:1.9;color:#f4f6ff;
-  margin-top:0;padding:12px 14px;
+  font-size:13px;line-height:1.8;color:#eef1ff;
+  margin-top:0;padding:10px 12px;
   background:rgba(124,92,255,.11);
-  border-right:4px solid rgba(167,139,250,.72);
+  border-right:3px solid rgba(167,139,250,.65);
   border-radius:10px;
 }
 .ac-case-items{display:flex;flex-direction:column;gap:2px;margin-top:6px}
@@ -742,6 +760,17 @@ body.exam-detail-open #examOverlay .exam-overlay-inner{
   flex:0 0 auto;padding:2px 8px;border-radius:999px;
   background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);color:#aeb8d2;
 }
+.ac-qa-wrap{margin-top:8px;border-top:1px dashed rgba(255,255,255,.09);padding-top:8px}
+.ac-foot button{
+  flex:0 0 auto;width:24px;height:24px;padding:0;border-radius:7px;
+  display:inline-grid;place-items:center;font-family:inherit;font-size:11px;line-height:1;
+  border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#cbd3e8;
+  cursor:pointer;transition:.15s;
+}
+.ac-foot button:hover{background:rgba(124,92,255,.20);border-color:rgba(167,139,250,.45);color:#fff}
+.ac-edit-btn{color:#9fb4ff!important}
+.ga-more-btn{display:block;margin:12px auto 4px}
+.ga-more-btn span{color:#8b94ad;font-size:9px}
 
 /* ============ FILTERS ============ */
 .flt-section { margin-bottom: 12px; }

@@ -185,7 +185,8 @@ test('CONVERTERS: every declared field maps in both directions', () => {
     sleeps: { date: '1404/1/1', endDate: '1404/1/2', startMin: 0, endMin: 480, nap: false },
     phones: { date: '1404/1/1', startMin: 600, endMin: 630, subject: 'فیزیک', note: 'n' },
     exams: {
-      name: 'آزمون', date: '1404/1/1', hasResults: true, totalTaraz: 700,
+      name: 'آزمون', date: '1404/1/1', startMin: 480, endMin: 660, analysisMin: 45,
+      hasResults: true, totalTaraz: 700,
       subjects: ['ریاضی'], questionsCount: 25
     },
     questions: {
@@ -203,7 +204,7 @@ test('CONVERTERS: every declared field maps in both directions', () => {
     classes: ['subject', 'total', 'sessions'],
     sleeps: ['date', 'end_date', 'start_min', 'end_min', 'nap'],
     phones: ['date', 'start_min', 'end_min', 'subject', 'note'],
-    exams: ['name', 'date', 'has_results', 'total_taraz', 'subjects', 'questions_count'],
+    exams: ['name', 'date', 'start_min', 'end_min', 'analysis_min', 'has_results', 'total_taraz', 'subjects', 'questions_count'],
     questions: ['exam_id', 'number', 'subject', 'topic', 'status', 'note', 'question_text', 'answer_text',
       'options', 'tags', 'starred', 'figure_ref', 'note_hidden', 'ts'],
     tracker: ['correct', 'wrong', 'blank', 'coef'],

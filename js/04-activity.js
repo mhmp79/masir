@@ -225,8 +225,12 @@ function renderTodayBoard(){
     ?renderAgendaGroup(untimedSessions,true)+renderAgendaGroup(timedSessions,false)
     :'<div class="act-empty-board">برای اضافه کردن برنامه برای امروز به <button type="button" class="act-plan-link" data-go-today-plan>بخش برنامه‌ریزی</button> برو.</div>';
 
-  const examActs=dayActs.filter(a=>a.isExamActivity);
-  const examTile=examActs.length?`<div class="act-subj-tile" style="--c:${subjColor(EXAM_SUBJECT)}"><span class="ast-dot"></span><div class="ast-main"><b>${esc(EXAM_SUBJECT)}</b><small>امروز ${hmTotalStr(sumMinutes(examActs))}${examActs.length>1?' • '+fa(examActs.length)+' آزمون':''}</small></div><button class="ast-play" type="button" data-exam-time="${esc(examActs[0].id.slice(5))}" title="ویرایش زمان آزمون">⏱</button></div>`:'';
+  const examActs=dayActs.filter(a=>a.isExamActivity&&!a.isExamAnalysisActivity);
+  const analysisActs=dayActs.filter(a=>a.isExamAnalysisActivity);
+  const examId=examActs[0]?.examId||analysisActs[0]?.examId||'';
+  const analysisMin=sumMinutes(analysisActs);
+  const examCount=examActs.length;
+  const examTile=(examActs.length||analysisActs.length)?`<div class="act-subj-tile" style="--c:${subjColor(EXAM_SUBJECT)}"><span class="ast-dot"></span><div class="ast-main"><b>${esc(EXAM_SUBJECT)}</b><small>امروز ${hmTotalStr(sumMinutes(examActs)+analysisMin)}${analysisMin>0?' • تحلیل '+hmTotalStr(analysisMin):''}${examCount>1?' • '+fa(examCount)+' آزمون':''}</small></div><div class="ast-actions"><button class="ast-play" type="button" data-exam-time="${esc(examId)}" title="ویرایش زمان آزمون">⏱</button><button class="ast-play ast-analysis" type="button" data-exam-analysis="${esc(examId)}" title="ثبت زمان تحلیل آزمون">📝</button></div></div>`:'';
   const tiles=examTile+allSubjectsForSelect().filter(s=>s.name!==EXAM_SUBJECT).map(s=>{
     const isLive=live && s.name===actSubject;
     const mins=sumMinutes(dayActs.filter(a=>a.subject===s.name));
@@ -274,6 +278,11 @@ if(_actBoard){
     const examTime=e.target.closest('[data-exam-time]');
     if(examTime){
       if(typeof openExamTimeModal==='function')openExamTimeModal(examTime.dataset.examTime,()=>renderTodayBoard());
+      return;
+    }
+    const examAnalysis=e.target.closest('[data-exam-analysis]');
+    if(examAnalysis){
+      if(typeof openExamAnalysisTimeModal==='function')openExamAnalysisTimeModal(examAnalysis.dataset.examAnalysis,()=>renderTodayBoard());
       return;
     }
     const open=e.target.closest('[data-act-open]');
@@ -566,25 +575,30 @@ function renderActivityList(){
     acts.forEach(a=>{
       const c=subjColor(a.subject);
       const isOther=a.subject===OTHER_SUBJECT;
+      const isExamAnalysis=!!a.isExamAnalysisActivity;
       const hasTopic=a.topic&&a.topic.trim();
-      const displayName=isOther&&hasTopic?a.topic.trim():a.subject;
+      const displayName=isExamAnalysis?'تحلیل آزمون':(isOther&&hasTopic?a.topic.trim():a.subject);
       const showTopicLine=!isOther||!hasTopic;
       let timeStr='';
       if(a.startMin!=null&&a.endMin!=null)timeStr=`${minToStr(a.startMin)} — ${minToStr(a.endMin)}`;
       let sub=timeStr?timeStr+' • ':'';sub+=fa(a.minutes)+' دقیقه';
+      if(isExamAnalysis)sub+=` • ${esc(a.examName||'آزمون')}`;
       if(a.tests){
         const t=a.tests.correct+a.tests.wrong+a.tests.blank;
         const p=t?Math.max(0,Math.round((3*a.tests.correct-a.tests.wrong)/(3*t)*100)):0;
         sub+=` • ${fa(t)} تست • ${fa(p)}٪`;
       }
-      const topicLineHtml=showTopicLine
-        ? (hasTopic?`<div class="act-agenda-topic">${esc(a.topic)}</div>`:`<div class="act-agenda-topic no-topic">بدون مبحث</div>`)
-        : (isOther?`<div class="act-agenda-topic other-note">📌 سایر فعالیت</div>`:'');
-      const examAttrs=a.isExamActivity?` data-exam-activity="${esc(a.id.slice(5))}"`:'';
+      const topicLineHtml=isExamAnalysis
+        ? `<div class="act-agenda-topic">${esc(a.examName||a.topic||'آزمون')}</div>`
+        : (showTopicLine
+          ? (hasTopic?`<div class="act-agenda-topic">${esc(a.topic)}</div>`:`<div class="act-agenda-topic no-topic">بدون مبحث</div>`)
+          : (isOther?`<div class="act-agenda-topic other-note">📌 سایر فعالیت</div>`:''));
+      const examId=a.examId||String(a.id).replace(/^(exam-|analysis-)/,'');
+      const examAttrs=isExamAnalysis?` data-exam-analysis-activity="${esc(examId)}"`:(a.isExamActivity?` data-exam-activity="${esc(examId)}"`:'');
       const actions=a.isExamActivity
-        ? `<button class="li-edit" data-edit="${esc(a.id)}" title="ویرایش زمان آزمون">✎</button>`
+        ? `<button class="li-edit" data-edit="${esc(a.id)}" title="${isExamAnalysis?'ویرایش زمان تحلیل':'ویرایش زمان آزمون'}">✎</button>`
         : `<button class="li-edit" data-edit="${esc(a.id)}">✎</button><button class="li-del" data-del="${esc(a.id)}">×</button>`;
-      html+=`<li class="act-agenda-item${a.isExamActivity?' exam-agenda-item':''}"${examAttrs}><span class="act-agenda-dot" style="--c:${c}"></span><div class="act-agenda-card"><div class="act-agenda-top"><div class="min-w-0 flex-1"><div class="act-agenda-title">${a.isExamActivity?'📝 ':''}${esc(displayName)}</div>${topicLineHtml}</div><div class="act-agenda-actions">${actions}</div></div><div class="act-agenda-sub">${sub}</div></div></li>`;
+      html+=`<li class="act-agenda-item${a.isExamActivity?' exam-agenda-item':''}${isExamAnalysis?' exam-analysis-item':''}"${examAttrs}><span class="act-agenda-dot" style="--c:${c}"></span><div class="act-agenda-card"><div class="act-agenda-top"><div class="min-w-0 flex-1"><div class="act-agenda-title">${a.isExamActivity?'📝 ':''}${esc(displayName)}</div>${topicLineHtml}</div><div class="act-agenda-actions">${actions}</div></div><div class="act-agenda-sub">${sub}</div></div></li>`;
     });
     if(actsInDay.length>50){
       html+=`<div class="act-more-chip" data-more-day="${k}">×${actsInDay.length-50} فعالیت دیگر + نمایش بیشتر</div>`;
@@ -598,6 +612,11 @@ function refreshActivityViews(){
   if(typeof renderWeeklyReport==='function')renderWeeklyReport();
 }
 document.getElementById('actList').addEventListener('click',(e)=>{
+  const analysisItem=e.target.closest('[data-exam-analysis-activity]');
+  if(analysisItem){
+    if(typeof openExamAnalysisTimeModal==='function')openExamAnalysisTimeModal(analysisItem.dataset.examAnalysisActivity,refreshActivityViews);
+    return;
+  }
   const examItem=e.target.closest('[data-exam-activity]');
   if(examItem){
     if(typeof openExamTimeModal==='function')openExamTimeModal(examItem.dataset.examActivity,refreshActivityViews);
@@ -605,6 +624,10 @@ document.getElementById('actList').addEventListener('click',(e)=>{
   }
   const ed=e.target.closest('[data-edit]');
   if(ed){
+    if(ed.dataset.edit.startsWith('analysis-')){
+      if(typeof openExamAnalysisTimeModal==='function')openExamAnalysisTimeModal(ed.dataset.edit.slice(9),refreshActivityViews);
+      return;
+    }
     if(ed.dataset.edit.startsWith('exam-')){
       if(typeof openExamTimeModal==='function')openExamTimeModal(ed.dataset.edit.slice(5),refreshActivityViews);
       return;
@@ -725,6 +748,10 @@ function openEditActivityModal(a,onDone,draft){
   };
 }
 function openActivityInfo(id){
+  if(id&&id.startsWith('analysis-')){
+    if(typeof openExamAnalysisTimeModal==='function')openExamAnalysisTimeModal(id.slice(9),refreshActivityViews);
+    return;
+  }
   if(id&&id.startsWith('exam-')){
     if(typeof openExamTimeModal==='function')openExamTimeModal(id.slice(5),refreshActivityViews);
     return;

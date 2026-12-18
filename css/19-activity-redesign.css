@@ -149,6 +149,10 @@
 .ast-play:hover { background: rgba(124,92,255,.30); transform: scale(1.05); }
 .ast-play svg { width: 13px; height: 13px; fill: currentColor; }
 .ast-play.ast-open { border-color: rgba(16,185,129,.5); background: rgba(16,185,129,.18); color: #6ee7b7; }
+.ast-play.ast-analysis { border-color: rgba(234,179,8,.45); background: rgba(234,179,8,.13); color: #fde68a; }
+.ast-play.ast-analysis:hover { background: rgba(234,179,8,.26); }
+.ast-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; }
+.exam-analysis-item .act-agenda-dot { box-shadow: 0 0 0 3px rgba(234,179,8,.18); }
 
 /* ============ WEEKLY (انجام شده) ============ */
 .act-weekly-head {
@@ -227,6 +231,10 @@
   margin-top: 1px; font-size: 8px; font-weight: 800;
   color: rgba(232,236,247,.78);
   white-space: nowrap;
+}
+.wk-analysis {
+  display: block; margin-top: 1px; font-size: 8px; font-weight: 800;
+  color: #fde68a; white-space: nowrap;
 }
 
 /* ============ FOCUS CHRONOMETER ============ */

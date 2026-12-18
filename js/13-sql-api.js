@@ -78,7 +78,8 @@
       subject: 'subject', note: 'note', localOrder: 'local_order'
     }),
     exams: Object.freeze({
-      name: 'name', date: 'date', hasResults: 'has_results',
+      name: 'name', date: 'date', startMin: 'start_min', endMin: 'end_min',
+      analysisMin: 'analysis_min', hasResults: 'has_results',
       totalTaraz: 'total_taraz', subjects: 'subjects',
       questionsCount: 'questions_count', localOrder: 'local_order'
     }),

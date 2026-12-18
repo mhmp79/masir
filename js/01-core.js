@@ -896,6 +896,7 @@ function normalizeExam(e){
     date:e.date||TODAY_KEY,
     startMin:+e.startMin||480,
     endMin:+e.endMin||720,
+    analysisMin:Math.max(0,readInt(e.analysisMin,0)),
     hasResults:!!e.hasResults,
     resultsSource:e.resultsSource==='answers'||e.resultsSource==='manual'?e.resultsSource:null,
     subjects:(e.subjects && typeof e.subjects==='object')?e.subjects:null,
@@ -2347,13 +2348,37 @@ function getTimePairValue(id){const tp=window._timePairs.get(id);return tp?tp.ge
 function setTimePairValue(id,val){const tp=window._timePairs.get(id);if(tp)tp.set(val);}
 
 /* ============ AGG ============ */
+function examAnalysisMinutes(e){return Math.max(0,readInt(e&&e.analysisMin,0));}
 function countedActivities(keys){
   const keySet=new Set(Array.isArray(keys)?keys:[keys]);
   // Exam time is an activity too. Count exams once they are recorded (results
   // entered) or once their day has arrived, so future exams never inflate stats.
+  // Analysis time is a sub-activity of the same exam: it joins the exam total
+  // everywhere, but keeps its own row/label so it can be reported separately.
   const examActs=state.exams
     .filter(e=>keySet.has(e.date)&&(e.hasResults||jdnFromKey(e.date)<=TODAY_JDN))
-    .map(e=>({id:'exam-'+e.id,date:e.date,subject:EXAM_SUBJECT,topic:e.name||state.settings.examName||'آزمون',minutes:Math.max(0,(+e.endMin||0)-(+e.startMin||0)),startMin:e.startMin,endMin:e.endMin,tests:null,isExamActivity:true}));
+    .flatMap(e=>{
+      const examName=e.name||state.settings.examName||'آزمون';
+      const examMin=Math.max(0,(+e.endMin||0)-(+e.startMin||0));
+      const base={date:e.date,subject:EXAM_SUBJECT,startMin:e.startMin,endMin:e.endMin,tests:null,isExamActivity:true};
+      const acts=[{...base,id:'exam-'+e.id,topic:examName,examId:e.id,minutes:examMin,isExamAnalysisActivity:false}];
+      const analysisMin=examAnalysisMinutes(e);
+      if(analysisMin>0){
+        const analysisStart=e.endMin!=null?+e.endMin:null;
+        acts.push({
+          ...base,
+          id:'analysis-'+e.id,
+          topic:'تحلیل آزمون',
+          examName,
+          examId:e.id,
+          minutes:analysisMin,
+          startMin:analysisStart,
+          endMin:analysisStart==null?null:Math.min(1440,analysisStart+analysisMin),
+          isExamAnalysisActivity:true
+        });
+      }
+      return acts;
+    });
   return[...state.activities.filter(a=>keySet.has(a.date)),...examActs];
 }
 const sumMinutes=(list)=>list.reduce((s,a)=>s+(+a.minutes||0),0);

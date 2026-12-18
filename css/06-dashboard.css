@@ -140,6 +140,7 @@
 }
 .rc-stat b{display:block;font-size:17px;font-weight:800}
 .rc-stat span{font-size:9.5px;color:var(--muted)}
+.rc-analysis{display:block;margin-top:2px;font-size:9px;font-weight:700;color:#fde68a}
 .rc-row{
   display:grid;grid-template-columns:58px 1fr 40px;
   gap:8px;align-items:center;margin-bottom:9px;

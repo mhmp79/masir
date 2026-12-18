@@ -702,7 +702,7 @@ function openNewExamModal(presetDate,draft){
       }
     });
     if(!questions.length){toast('تعداد سؤال آزمون باید بیشتر از صفر باشد');return;}
-    const exam={id:uid(),kind,provider:kind==='mock'?(provider?.value==='ghalamchi'?'ghalamchi':'maz'):null,name,date,startMin:sMin,endMin:eMin,hasResults:false,subjects:null,includedSubjects:subjectOrder.slice(),subjectOrder:subjectOrder.slice(),questionOrder:questions.map(question=>question.id),totalTaraz:null,participants:null,rankCountry:null,rankRegion:null,topics:Object.fromEntries(Object.entries(examTopics).filter(([,topics])=>topics.length).map(([subject,topics])=>[subject,topics.slice()])),questions,ts:Date.now()};
+    const exam={id:uid(),kind,provider:kind==='mock'?(provider?.value==='ghalamchi'?'ghalamchi':'maz'):null,name,date,startMin:sMin,endMin:eMin,analysisMin:0,hasResults:false,subjects:null,includedSubjects:subjectOrder.slice(),subjectOrder:subjectOrder.slice(),questionOrder:questions.map(question=>question.id),totalTaraz:null,participants:null,rankCountry:null,rankRegion:null,topics:Object.fromEntries(Object.entries(examTopics).filter(([,topics])=>topics.length).map(([subject,topics])=>[subject,topics.slice()])),questions,ts:Date.now()};
     state.exams.push(exam);save();closeModal();renderExamSection();renderDashboard();toast('ساخته شد ✓');
     setTimeout(()=>openExamDetail(exam.id),150);
   };
@@ -990,7 +990,10 @@ function openExamTimeModal(examId,onDone,draft){
       <button class="btn ghost" id="etFullSettings" type="button">تنظیمات کامل</button>
       <button class="btn primary flex-1" id="etSave" type="button">ذخیره زمان</button>
     </div>
-    <div class="mt-8 text-center"><button class="btn ghost" id="etDetails" type="button">مشاهده جزئیات آزمون</button></div>
+    <div class="row mt-8">
+      <button class="btn ghost" id="etAnalysisTime" type="button" title="ثبت زمان تحلیل آزمون">📝 تحلیل</button>
+      <button class="btn ghost" id="etDetails" type="button">مشاهده جزئیات آزمون</button>
+    </div>
   `);
   const startTp=mountTimePair('etStart',document.getElementById('etStartWrap'),{value:+initialStart});
   const endTp=mountTimePair('etEnd',document.getElementById('etEndWrap'),{value:+initialEnd});
@@ -1001,6 +1004,10 @@ function openExamTimeModal(examId,onDone,draft){
   document.getElementById('etFullSettings').onclick=()=>{
     closeModal();
     openExamSettingsModal(examId,currentDraft());
+  };
+  document.getElementById('etAnalysisTime').onclick=()=>{
+    closeModal();
+    openExamAnalysisTimeModal(examId,onDone);
   };
   document.getElementById('etDetails').onclick=()=>{
     closeModal();
@@ -1019,6 +1026,52 @@ function openExamTimeModal(examId,onDone,draft){
     if(typeof renderTodayBoard==='function')renderTodayBoard();
     if(typeof onDone==='function')onDone();
     toast('زمان آزمون ذخیره شد ✓');
+  };
+}
+
+/* Analysis time belongs to the same exam and date, but is kept as its own
+   activity so reports can show it separately while still counting it under
+   «آزمون». */
+function openExamAnalysisTimeModal(examId,onDone){
+  const exam=state.exams.find(e=>e.id===examId);
+  if(!exam)return;
+  const currentMin=examAnalysisMinutes(exam);
+  openModal(`
+    <div class="modal-head">
+      <div class="card-title">📝 زمان تحلیل آزمون</div>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <div class="fw-700 fs-13 mt-8">${esc(exam.name||state.settings.examName||'آزمون')}</div>
+    <div class="muted fs-12 mt-4">${esc(keyLabel(exam.date))} • زمان تحلیل جزو مجموع آزمون حساب میشود و جداگانه هم نمایش داده میشود.</div>
+    <label class="lbl mt-12">مدت تحلیل (دقیقه)</label>
+    <input class="input" id="eatMinutes" type="text" inputmode="numeric" dir="ltr" value="${esc(toFaDigits(String(currentMin)))}" placeholder="مثلاً ۴۵">
+    <div class="row mt-16">
+      ${currentMin>0?'<button class="btn danger" id="eatClear" type="button">پاک کردن</button>':''}
+      <button class="btn primary flex-1" id="eatSave" type="button">ذخیره زمان تحلیل</button>
+    </div>
+  `);
+  const clearBtn=document.getElementById('eatClear');
+  if(clearBtn)clearBtn.onclick=()=>{
+    exam.analysisMin=0;
+    save();closeModal();
+    renderExamSection();renderDashboard();
+    if(typeof renderPlan==='function')renderPlan();
+    if(typeof renderActivityList==='function')renderActivityList();
+    if(typeof renderTodayBoard==='function')renderTodayBoard();
+    if(typeof onDone==='function')onDone();
+    toast('زمان تحلیل پاک شد');
+  };
+  document.getElementById('eatSave').onclick=()=>{
+    const minutes=readInt(document.getElementById('eatMinutes').value,NaN);
+    if(!Number.isFinite(minutes)||minutes<0||minutes>1440){toast('مدت تحلیل را بین ۰ و ۱۴۴۰ دقیقه وارد کن');return;}
+    exam.analysisMin=minutes;
+    save();closeModal();
+    renderExamSection();renderDashboard();
+    if(typeof renderPlan==='function')renderPlan();
+    if(typeof renderActivityList==='function')renderActivityList();
+    if(typeof renderTodayBoard==='function')renderTodayBoard();
+    if(typeof onDone==='function')onDone();
+    toast('زمان تحلیل ذخیره شد ✓');
   };
 }
 function renderExamSettingsTopics(box,examTopics,subjects=state.subjects.filter(s=>s.type==='specialized')){

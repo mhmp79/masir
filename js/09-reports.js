@@ -18,9 +18,9 @@ function computeWeeklyData(){
   const otherWeekActs=allWeekActs.filter(a=>a.subject===OTHER_SUBJECT);
   const subs=[...subjectsForPie(),{name:EXAM_SUBJECT,color:EXAM_COLOR}];
   const subjects=subs.map(s=>{
-    const days=keys.map(k=>{const acts=studyWeekActs.filter(a=>a.subject===s.name&&a.date===k);const topics=[...new Set(acts.map(a=>a.topic).filter(Boolean))];const time=sumMinutes(acts);const tb=testsBreakdown(acts);return{topics,time,...tb};});
-    const all=studyWeekActs.filter(a=>a.subject===s.name);const totalTB=testsBreakdown(all);
-    return{name:s.name,color:s.color,days,total:{time:sumMinutes(all),...totalTB}};
+    const days=keys.map(k=>{const acts=studyWeekActs.filter(a=>a.subject===s.name&&a.date===k);const topics=[...new Set(acts.map(a=>a.topic).filter(Boolean))];const time=sumMinutes(acts);const analysisTime=sumMinutes(acts.filter(a=>a.isExamAnalysisActivity));const tb=testsBreakdown(acts);return{topics,time,analysisTime,...tb};});
+    const all=studyWeekActs.filter(a=>a.subject===s.name);const totalTB=testsBreakdown(all);const totalAnalysisTime=sumMinutes(all.filter(a=>a.isExamAnalysisActivity));
+    return{name:s.name,color:s.color,days,total:{time:sumMinutes(all),analysisTime:totalAnalysisTime,...totalTB}};
   });
   const otherData=keys.map(k=>{
     const acts=otherWeekActs.filter(a=>a.date===k);
@@ -28,11 +28,11 @@ function computeWeeklyData(){
     return{topics,time:sumMinutes(acts)};
   });
   const otherTotalTime=sumMinutes(otherWeekActs);
-  const dailyTotals=keys.map(k=>{const acts=studyWeekActs.filter(a=>a.date===k);const tb=testsBreakdown(acts);return{time:sumMinutes(acts),...tb};});
+  const dailyTotals=keys.map(k=>{const acts=studyWeekActs.filter(a=>a.date===k);const tb=testsBreakdown(acts);return{time:sumMinutes(acts),analysisTime:sumMinutes(acts.filter(a=>a.isExamAnalysisActivity)),...tb};});
   const dailyOther=keys.map(k=>sumMinutes(otherWeekActs.filter(a=>a.date===k)));
   const dailySleep=keys.map(k=>{const sleeps=state.sleeps.filter(s=>s.date===k);return{sleeps,total:sleeps.reduce((sum,s)=>sum+(+s.minutes||0),0)};});
   const dailyPhone=keys.map(k=>{const list=state.phones.filter(p=>p.date===k);return{total:list.reduce((s,p)=>s+(+p.minutes||0),0)};});
-  const grand={time:dailyTotals.reduce((s,d)=>s+d.time,0),c:dailyTotals.reduce((s,d)=>s+d.c,0),w:dailyTotals.reduce((s,d)=>s+d.w,0),b:dailyTotals.reduce((s,d)=>s+d.b,0),otherTime:otherTotalTime};
+  const grand={time:dailyTotals.reduce((s,d)=>s+d.time,0),analysisTime:dailyTotals.reduce((s,d)=>s+d.analysisTime,0),c:dailyTotals.reduce((s,d)=>s+d.c,0),w:dailyTotals.reduce((s,d)=>s+d.w,0),b:dailyTotals.reduce((s,d)=>s+d.b,0),otherTime:otherTotalTime};
   grand.t=grand.c+grand.w+grand.b;
   grand.pct=grand.t?Math.max(0,Math.round((3*grand.c-grand.w)/(3*grand.t)*100)):0;
   grand.allTime=grand.time+grand.otherTime;
@@ -55,6 +55,7 @@ function buildWeeklyTableHTML(data){
       const topicsHTML=d.topics.length?`<div class="topic-list">${d.topics.map(t=>`<div class="topic-item" title="${esc(t)}">${esc(t)}</div>`).join('')}</div>`:'';
       const badges=[];
       if(d.time>0)badges.push(`<span class="meta-badge">⏱ ${hmString(d.time)}</span>`);
+      if(d.analysisTime>0)badges.push(`<span class="meta-badge">📝 تحلیل ${hmString(d.analysisTime)}</span>`);
       if(d.t>0)badges.push(testBadge(d.c,d.w,d.b));
       const detailHTML=`${topicsHTML}<div class="meta-badges">${badges.join('')}</div>`;
       const compactHTML=`<span class="cell-time-compact">${timeCompact||'—'}</span>`;
@@ -62,6 +63,7 @@ function buildWeeklyTableHTML(data){
     }).join('');
     const totBadges=[];
     if(s.total.time>0){totBadges.push(`<span class="meta-badge">⏱ ${hmString(s.total.time)}</span>`);} 
+    if(s.total.analysisTime>0)totBadges.push(`<span class="meta-badge">📝 تحلیل ${hmString(s.total.analysisTime)}</span>`);
     if(s.total.t>0)totBadges.push(`<span class="meta-badge t-test">📝 ${fa(s.total.t)}</span>`);
     if(s.total.c||s.total.w||s.total.b)totBadges.push(testBadge(s.total.c,s.total.w,s.total.b));
     const totCompact=s.total.time>0?hmTotalStr(s.total.time):'—';
@@ -86,12 +88,14 @@ function buildWeeklyTableHTML(data){
     if(!d.time&&!d.t)return`<td class="day-cell text-dim"><span class="cell-time-compact">—</span><span class="cell-full">—</span></td>`;
     const badges=[];
     if(d.time)badges.push(`<span class="meta-badge">⏱ ${hmString(d.time)}</span>`);
+    if(d.analysisTime)badges.push(`<span class="meta-badge">📝 تحلیل ${hmString(d.analysisTime)}</span>`);
     if(d.t)badges.push(`<span class="meta-badge t-test">📝 ${fa(d.t)}</span>`);
     const compact=d.time?hmTotalStr(d.time):'—';
     return`<td class="day-cell"><span class="cell-time-compact">${compact}</span><div class="cell-full"><div class="meta-badges center">${badges.join('')}</div></div></td>`;
   }).join('');
   const grandBadges=[];
   if(data.grand.time)grandBadges.push(`<span class="meta-badge">⏱ ${hmString(data.grand.time)}</span>`);
+  if(data.grand.analysisTime)grandBadges.push(`<span class="meta-badge">📝 تحلیل ${hmString(data.grand.analysisTime)}</span>`);
   if(data.grand.t)grandBadges.push(`<span class="meta-badge t-test">📝 ${fa(data.grand.t)}</span>`);
   if(data.grand.c||data.grand.w||data.grand.b)grandBadges.push(testBadge(data.grand.c,data.grand.w,data.grand.b));
   const grandCompact=data.grand.time?hmTotalStr(data.grand.time):'—';
@@ -138,12 +142,13 @@ function buildWeeklyCompactHTML(data){
   const head=data.dayInfo.map((d,i)=>`<div class="wk-h${data.keys[i]===todayKey?' today':''}"><span>${d.dayName.charAt(0)}</span><b>${fa(d.dateNum)}</b></div>`).join('');
   const testsText=o=>(o&&o.t>0)?`<span class="wk-tests">د${fa(o.c)} غ${fa(o.w)} ن${fa(o.b)}</span>`:'';
   const rowHtml=(name,color,days,total,editable)=>{
+    const analysisText=d=>d&&d.analysisTime?`<span class="wk-analysis">تحلیل ${hmTotalStr(d.analysisTime)}</span>`:'';
     const cells=days.map((d,i)=>{
       const k=data.keys[i];const t=d.time||0;
-      return `<div class="wk-c${editable?' editable':''}${t?'':' empty'}" data-subj="${esc(name)}" data-key="${k}" style="${heat(color,t)}">${t?`<b>${hmTotalStr(t)}</b>${testsText(d)}`:''}</div>`;
+      return `<div class="wk-c${editable?' editable':''}${t?'':' empty'}" data-subj="${esc(name)}" data-key="${k}" style="${heat(color,t)}">${t?`<b>${hmTotalStr(t)}</b>${analysisText(d)}${testsText(d)}`:''}</div>`;
     }).join('');
     const totalTime=total&&total.time?hmTotalStr(total.time):'—';
-    return `<div class="wk-row"><div class="wk-n"><i style="background:${color}"></i>${esc(shortName(name))}</div>${cells}<div class="wk-t"><b>${totalTime}</b>${testsText(total)}</div></div>`;
+    return `<div class="wk-row"><div class="wk-n"><i style="background:${color}"></i>${esc(shortName(name))}</div>${cells}<div class="wk-t"><b>${totalTime}</b>${analysisText(total)}${testsText(total)}</div></div>`;
   };
   const rows=data.subjects.map(s=>rowHtml(s.name,s.color,s.days,s.total,s.name!==EXAM_SUBJECT)).join('');
   const otherCells=data.otherData.map((d,i)=>{
@@ -151,11 +156,12 @@ function buildWeeklyCompactHTML(data){
     return `<div class="wk-c editable${t?'':' empty'}" data-subj="${esc(OTHER_SUBJECT)}" data-key="${k}" style="${heat(OTHER_COLOR,t)}">${t?`<b>${hmTotalStr(t)}</b>`:''}</div>`;
   }).join('');
   const otherRow=`<div class="wk-row"><div class="wk-n"><i style="background:${OTHER_COLOR}"></i>${esc(OTHER_SUBJECT)}</div>${otherCells}<div class="wk-t"><b>${data.otherTotalTime>0?hmTotalStr(data.otherTotalTime):'—'}</b></div></div>`;
+  const sumAnalysisText=d=>d&&d.analysisTime?`<span class="wk-analysis">تحلیل ${hmTotalStr(d.analysisTime)}</span>`:'';
   const totalCells=data.dailyTotals.map(d=>{
     const t=d.time||0;
-    return `<div class="wk-c${t?'':' empty'}">${t?`<b>${hmTotalStr(t)}</b>${testsText(d)}`:''}</div>`;
+    return `<div class="wk-c${t?'':' empty'}">${t?`<b>${hmTotalStr(t)}</b>${sumAnalysisText(d)}${testsText(d)}`:''}</div>`;
   }).join('');
-  const sumRow=`<div class="wk-row wk-sum"><div class="wk-n">مجموع</div>${totalCells}<div class="wk-t"><b>${data.grand.time?hmTotalStr(data.grand.time):'—'}</b>${testsText(data.grand)}</div></div>`;
+  const sumRow=`<div class="wk-row wk-sum"><div class="wk-n">مجموع</div>${totalCells}<div class="wk-t"><b>${data.grand.time?hmTotalStr(data.grand.time):'—'}</b>${sumAnalysisText(data.grand)}${testsText(data.grand)}</div></div>`;
   const sleepCells=data.dailySleep.map((d,i)=>`<div class="wk-c info" data-sleep-key="${data.keys[i]}">${d.total?`😴 ${hmTotalStr(d.total)}`:''}</div>`).join('');
   const sleepRow=`<div class="wk-row wk-info"><div class="wk-n">😴 خواب</div>${sleepCells}<div class="wk-t"><b>${data.sleepWeekly>0?hmTotalStr(data.sleepWeekly):'—'}</b></div></div>`;
   const phoneCells=data.dailyPhone.map((d,i)=>`<div class="wk-c info" data-phone-key="${data.keys[i]}">${d.total?`📱 ${hmTotalStr(d.total)}`:''}</div>`).join('');
@@ -434,6 +440,7 @@ async function generateWeeklyReportCanvas(){
         h += lines.length * topicLineH;
       });
       if(d.time > 0) h += 22;
+      if(d.analysisTime > 0) h += 22;
       if(d.t > 0) h += 22;
       h += 20;
       if(h > maxCellH) maxCellH = h;
@@ -522,12 +529,14 @@ async function generateWeeklyReportCanvas(){
         });
       }
       if(d.time>0){cx.textAlign='center';cx.fillStyle='#4de2f5';cx.font='700 16px Vazirmatn, Tahoma, sans-serif';cx.fillText('⏱ '+hmString(d.time),x+dayColW/2,ty);ty+=22;}
+      if(d.analysisTime>0){cx.textAlign='center';cx.fillStyle='#fde68a';cx.font='700 15px Vazirmatn, Tahoma, sans-serif';cx.fillText('📝 تحلیل '+hmString(d.analysisTime),x+dayColW/2,ty);ty+=22;}
       if(d.t>0)drawTriplet(d.c,d.w,d.b,x+dayColW/2,ty,14);
     });
     drawCell(totalLeft,tblY,totalColW,rowH,'',{bg:'rgba(124,92,255,.08)'});
     cx.textAlign='center';cx.textBaseline='middle';const cy=tblY+rowH/2;
     const lines=[];
     if(s.total.time>0)lines.push({t:'⏱ '+hmString(s.total.time),c:'#4de2f5',f:'700 18px'});
+    if(s.total.analysisTime>0)lines.push({t:'📝 تحلیل '+hmString(s.total.analysisTime),c:'#fde68a',f:'700 15px'});
     if(s.total.t>0)lines.push({t:'📝 '+fa(s.total.t)+' تست',c:'#7dd3fc',f:'700 16px'});
     const showTriplet=!!(s.total.c||s.total.w||s.total.b);
     const slots=lines.length+(showTriplet?1:0);
@@ -572,6 +581,7 @@ async function generateWeeklyReportCanvas(){
     if(!d.time&&!d.t){cx.textAlign='center';cx.fillStyle='#4b5470';cx.font='500 22px Vazirmatn, Tahoma, sans-serif';cx.fillText('—',x+dayColW/2,tblY+totalsRowH/2);return;}
     let ty=tblY+28;
     if(d.time>0){cx.textAlign='center';cx.fillStyle='#4de2f5';cx.font='700 17px Vazirmatn, Tahoma, sans-serif';cx.fillText('⏱ '+hmString(d.time),x+dayColW/2,ty);ty+=26;}
+    if(d.analysisTime>0){cx.textAlign='center';cx.fillStyle='#fde68a';cx.font='700 15px Vazirmatn, Tahoma, sans-serif';cx.fillText('📝 تحلیل '+hmString(d.analysisTime),x+dayColW/2,ty);ty+=26;}
     if(d.t>0)drawTriplet(d.c,d.w,d.b,x+dayColW/2,ty,15);
   });
   drawCell(totalLeft,tblY,totalColW,totalsRowH,'',{bg:'rgba(124,92,255,.16)'});
@@ -579,6 +589,7 @@ async function generateWeeklyReportCanvas(){
   const gcy=tblY+totalsRowH/2;
   const glines=[];
   if(data.grand.time>0)glines.push({t:'⏱ '+hmString(data.grand.time),c:'#4de2f5',f:'800 20px'});
+  if(data.grand.analysisTime>0)glines.push({t:'📝 تحلیل '+hmString(data.grand.analysisTime),c:'#fde68a',f:'700 15px'});
   if(data.grand.t>0)glines.push({t:'📝 '+fa(data.grand.t)+' تست',c:'#7dd3fc',f:'700 17px'});
   const showGrandTriplet=!!(data.grand.c||data.grand.w||data.grand.b);
   const gslots=glines.length+(showGrandTriplet?1:0);

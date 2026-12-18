@@ -61,6 +61,10 @@ const SUPPLEMENTAL_MIGRATIONS = [
     name: '003_password_auth.sql',
     path: path.resolve(__dirname, '..', 'sql', '003_password_auth.sql'),
   },
+  {
+    name: '004_exam_time.sql',
+    path: path.resolve(__dirname, '..', 'sql', '004_exam_time.sql'),
+  },
 ];
 
 async function applyMigrationFile(name, filePath) {

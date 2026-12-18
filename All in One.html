@@ -1261,6 +1261,7 @@ select option{background:#0d1524;color:var(--txt)}
 }
 .rc-stat b{display:block;font-size:17px;font-weight:800}
 .rc-stat span{font-size:9.5px;color:var(--muted)}
+.rc-analysis{display:block;margin-top:2px;font-size:9px;font-weight:700;color:#fde68a}
 .rc-row{
   display:grid;grid-template-columns:58px 1fr 40px;
   gap:8px;align-items:center;margin-bottom:9px;
@@ -8759,6 +8760,10 @@ body.tl-zooming,body.tl-zooming *{cursor:ns-resize!important;user-select:none!im
 .ast-play:hover { background: rgba(124,92,255,.30); transform: scale(1.05); }
 .ast-play svg { width: 13px; height: 13px; fill: currentColor; }
 .ast-play.ast-open { border-color: rgba(16,185,129,.5); background: rgba(16,185,129,.18); color: #6ee7b7; }
+.ast-play.ast-analysis { border-color: rgba(234,179,8,.45); background: rgba(234,179,8,.13); color: #fde68a; }
+.ast-play.ast-analysis:hover { background: rgba(234,179,8,.26); }
+.ast-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; }
+.exam-analysis-item .act-agenda-dot { box-shadow: 0 0 0 3px rgba(234,179,8,.18); }
 
 /* ============ WEEKLY (انجام شده) ============ */
 .act-weekly-head {
@@ -8837,6 +8842,10 @@ body.tl-zooming,body.tl-zooming *{cursor:ns-resize!important;user-select:none!im
   margin-top: 1px; font-size: 8px; font-weight: 800;
   color: rgba(232,236,247,.78);
   white-space: nowrap;
+}
+.wk-analysis {
+  display: block; margin-top: 1px; font-size: 8px; font-weight: 800;
+  color: #fde68a; white-space: nowrap;
 }
 
 /* ============ FOCUS CHRONOMETER ============ */
@@ -11430,6 +11439,7 @@ function normalizeExam(e){
     date:e.date||TODAY_KEY,
     startMin:+e.startMin||480,
     endMin:+e.endMin||720,
+    analysisMin:Math.max(0,readInt(e.analysisMin,0)),
     hasResults:!!e.hasResults,
     resultsSource:e.resultsSource==='answers'||e.resultsSource==='manual'?e.resultsSource:null,
     subjects:(e.subjects && typeof e.subjects==='object')?e.subjects:null,
@@ -12881,13 +12891,37 @@ function getTimePairValue(id){const tp=window._timePairs.get(id);return tp?tp.ge
 function setTimePairValue(id,val){const tp=window._timePairs.get(id);if(tp)tp.set(val);}
 
 /* ============ AGG ============ */
+function examAnalysisMinutes(e){return Math.max(0,readInt(e&&e.analysisMin,0));}
 function countedActivities(keys){
   const keySet=new Set(Array.isArray(keys)?keys:[keys]);
   // Exam time is an activity too. Count exams once they are recorded (results
   // entered) or once their day has arrived, so future exams never inflate stats.
+  // Analysis time is a sub-activity of the same exam: it joins the exam total
+  // everywhere, but keeps its own row/label so it can be reported separately.
   const examActs=state.exams
     .filter(e=>keySet.has(e.date)&&(e.hasResults||jdnFromKey(e.date)<=TODAY_JDN))
-    .map(e=>({id:'exam-'+e.id,date:e.date,subject:EXAM_SUBJECT,topic:e.name||state.settings.examName||'آزمون',minutes:Math.max(0,(+e.endMin||0)-(+e.startMin||0)),startMin:e.startMin,endMin:e.endMin,tests:null,isExamActivity:true}));
+    .flatMap(e=>{
+      const examName=e.name||state.settings.examName||'آزمون';
+      const examMin=Math.max(0,(+e.endMin||0)-(+e.startMin||0));
+      const base={date:e.date,subject:EXAM_SUBJECT,startMin:e.startMin,endMin:e.endMin,tests:null,isExamActivity:true};
+      const acts=[{...base,id:'exam-'+e.id,topic:examName,examId:e.id,minutes:examMin,isExamAnalysisActivity:false}];
+      const analysisMin=examAnalysisMinutes(e);
+      if(analysisMin>0){
+        const analysisStart=e.endMin!=null?+e.endMin:null;
+        acts.push({
+          ...base,
+          id:'analysis-'+e.id,
+          topic:'تحلیل آزمون',
+          examName,
+          examId:e.id,
+          minutes:analysisMin,
+          startMin:analysisStart,
+          endMin:analysisStart==null?null:Math.min(1440,analysisStart+analysisMin),
+          isExamAnalysisActivity:true
+        });
+      }
+      return acts;
+    });
   return[...state.activities.filter(a=>keySet.has(a.date)),...examActs];
 }
 const sumMinutes=(list)=>list.reduce((s,a)=>s+(+a.minutes||0),0);
@@ -13553,9 +13587,13 @@ function getReportData(kind,anchor){
   const allActs=countedActivities(keys);
   const acts=allActs.filter((a)=>a.subject!==OTHER_SUBJECT);
   const totalMin=sumMinutes(acts);
+  const analysisMin=sumMinutes(acts.filter((a)=>a.isExamAnalysisActivity));
   const tb=testsBreakdown(acts);
   const subs=[...subjectsForPie(),{name:EXAM_SUBJECT,color:EXAM_COLOR}];
-  const per=subs.map((s)=>({name:s.name,color:s.color,min:sumMinutes(acts.filter((a)=>a.subject===s.name))})).filter((x)=>x.min>0);
+  const per=subs.map((s)=>{
+    const subActs=acts.filter((a)=>a.subject===s.name);
+    return{name:s.name,color:s.color,min:sumMinutes(subActs),analysisMin:sumMinutes(subActs.filter((a)=>a.isExamAnalysisActivity))};
+  }).filter((x)=>x.min>0);
   const tot=totalMin||1;
   per.forEach((p)=>{p.pct=Math.round(p.min/tot*100);p.hours=p.min/60;});
   const perTest=subs.map((s)=>{const subActs=acts.filter((a)=>a.subject===s.name);const t=subActs.reduce((sum,a)=>sum+(a.tests?(a.tests.correct+a.tests.wrong+a.tests.blank):0),0);return{name:s.name,color:s.color,val:t};}).filter((x)=>x.val>0);
@@ -13593,7 +13631,7 @@ function getReportData(kind,anchor){
   }
 
   return{
-    kind,keys,totalMin,
+    kind,keys,totalMin,analysisMin,
     tests:{c:tb.c,w:tb.w,b:tb.b},
     testTotal:tb.t,testPct:tb.pct,
     per,perTest,startMin,endMin,
@@ -13608,7 +13646,10 @@ function getReportData(kind,anchor){
 }
 
 function reportCardHTML(d){
-  const rows=d.per.length?d.per.map((p)=>`<div class="rc-row"><div class="n" style="color:${p.color}">${esc(p.name)}</div><div class="t"><div class="f" style="width:${p.pct}%;background:linear-gradient(90deg,${p.color},${p.color}88)"></div></div><div class="v">${fa(p.pct)}٪</div></div>`).join(''):'<div class="muted report-empty">داده‌ای ثبت نشده</div>';
+  const rows=d.per.length?d.per.map((p)=>{
+    const analysis=p.analysisMin>0?`<small class="rc-analysis">تحلیل ${hmTotalStr(p.analysisMin)}</small>`:'';
+    return `<div class="rc-row"><div class="n" style="color:${p.color}">${esc(p.name)}${analysis}</div><div class="t"><div class="f" style="width:${p.pct}%;background:linear-gradient(90deg,${p.color},${p.color}88)"></div></div><div class="v">${fa(p.pct)}٪</div></div>`;
+  }).join(''):'<div class="muted report-empty">داده‌ای ثبت نشده</div>';
   const leftLabel=d.kind==='day'?`${fa(d.daysLeft)} روز مانده`:`${fa(Math.ceil(d.daysLeft/7))} هفته مانده`;
   return`<div class="report-card"><div class="rc-head"><div class="rc-title">${d.title}</div><div class="rc-sub">${d.subtitle}</div></div><div class="rc-stats"><div class="rc-stat"><b>${hmTotalStr(d.totalMin)}</b><span>ساعت مطالعه</span></div><div class="rc-stat"><b>${fa(d.testTotal)}</b><span>تست زده</span></div><div class="rc-stat"><b>${fa(d.testPct)}٪</b><span>درصد تست</span></div></div>${rows}<div class="report-footline">${konkurFootLabel()} — ${leftLabel}</div><div class="report-madeby">Made by MH.Mahdipanah</div></div>`;
 }
@@ -14372,7 +14413,7 @@ function drawReportDetailsSection(x,W,pad,y0,d){
   if(isDay){
     rows=acts.slice().sort((a,b)=>(a.startMin||0)-(b.startMin||0)).map(a=>({
       subject:a.subject,
-      topic:a.topic||'بدون مبحث',
+      topic:a.isExamAnalysisActivity?`تحلیل آزمون${a.examName?' · '+a.examName:''}`:(a.topic||'بدون مبحث'),
       minutes:a.minutes||0,
       c:a.tests?a.tests.correct||0:0,
       w:a.tests?a.tests.wrong||0:0,
@@ -14381,8 +14422,9 @@ function drawReportDetailsSection(x,W,pad,y0,d){
   }else{
     const grouped={};
     acts.forEach(a=>{
-      if(!grouped[a.subject])grouped[a.subject]={minutes:0,c:0,w:0,b:0,topics:new Set()};
+      if(!grouped[a.subject])grouped[a.subject]={minutes:0,analysisMin:0,c:0,w:0,b:0,topics:new Set()};
       grouped[a.subject].minutes+=(a.minutes||0);
+      if(a.isExamAnalysisActivity)grouped[a.subject].analysisMin+=(a.minutes||0);
       if(a.tests){grouped[a.subject].c+=a.tests.correct||0;grouped[a.subject].w+=a.tests.wrong||0;grouped[a.subject].b+=a.tests.blank||0;}
       if(a.topic&&String(a.topic).trim())grouped[a.subject].topics.add(String(a.topic).trim());
     });
@@ -14401,6 +14443,7 @@ function drawReportDetailsSection(x,W,pad,y0,d){
         const shown=topicsArr.slice(0,3).join(' · ');
         topicStr=topicsArr.length>3?`${shown} · +${fa(topicsArr.length-3)}`:shown;
       }
+      if(g.analysisMin>0)topicStr=`تحلیل ${hmTotalStr(g.analysisMin)} · ${topicStr}`;
       return{subject:name,topic:topicStr,minutes:g.minutes,c:g.c,w:g.w,b:g.b};
     });
   }
@@ -18074,8 +18117,12 @@ function renderTodayBoard(){
     ?renderAgendaGroup(untimedSessions,true)+renderAgendaGroup(timedSessions,false)
     :'<div class="act-empty-board">برای اضافه کردن برنامه برای امروز به <button type="button" class="act-plan-link" data-go-today-plan>بخش برنامه‌ریزی</button> برو.</div>';
 
-  const examActs=dayActs.filter(a=>a.isExamActivity);
-  const examTile=examActs.length?`<div class="act-subj-tile" style="--c:${subjColor(EXAM_SUBJECT)}"><span class="ast-dot"></span><div class="ast-main"><b>${esc(EXAM_SUBJECT)}</b><small>امروز ${hmTotalStr(sumMinutes(examActs))}${examActs.length>1?' • '+fa(examActs.length)+' آزمون':''}</small></div><button class="ast-play" type="button" data-exam-time="${esc(examActs[0].id.slice(5))}" title="ویرایش زمان آزمون">⏱</button></div>`:'';
+  const examActs=dayActs.filter(a=>a.isExamActivity&&!a.isExamAnalysisActivity);
+  const analysisActs=dayActs.filter(a=>a.isExamAnalysisActivity);
+  const examId=examActs[0]?.examId||analysisActs[0]?.examId||'';
+  const analysisMin=sumMinutes(analysisActs);
+  const examCount=examActs.length;
+  const examTile=(examActs.length||analysisActs.length)?`<div class="act-subj-tile" style="--c:${subjColor(EXAM_SUBJECT)}"><span class="ast-dot"></span><div class="ast-main"><b>${esc(EXAM_SUBJECT)}</b><small>امروز ${hmTotalStr(sumMinutes(examActs)+analysisMin)}${analysisMin>0?' • تحلیل '+hmTotalStr(analysisMin):''}${examCount>1?' • '+fa(examCount)+' آزمون':''}</small></div><div class="ast-actions"><button class="ast-play" type="button" data-exam-time="${esc(examId)}" title="ویرایش زمان آزمون">⏱</button><button class="ast-play ast-analysis" type="button" data-exam-analysis="${esc(examId)}" title="ثبت زمان تحلیل آزمون">📝</button></div></div>`:'';
   const tiles=examTile+allSubjectsForSelect().filter(s=>s.name!==EXAM_SUBJECT).map(s=>{
     const isLive=live && s.name===actSubject;
     const mins=sumMinutes(dayActs.filter(a=>a.subject===s.name));
@@ -18123,6 +18170,11 @@ if(_actBoard){
     const examTime=e.target.closest('[data-exam-time]');
     if(examTime){
       if(typeof openExamTimeModal==='function')openExamTimeModal(examTime.dataset.examTime,()=>renderTodayBoard());
+      return;
+    }
+    const examAnalysis=e.target.closest('[data-exam-analysis]');
+    if(examAnalysis){
+      if(typeof openExamAnalysisTimeModal==='function')openExamAnalysisTimeModal(examAnalysis.dataset.examAnalysis,()=>renderTodayBoard());
       return;
     }
     const open=e.target.closest('[data-act-open]');
@@ -18415,25 +18467,30 @@ function renderActivityList(){
     acts.forEach(a=>{
       const c=subjColor(a.subject);
       const isOther=a.subject===OTHER_SUBJECT;
+      const isExamAnalysis=!!a.isExamAnalysisActivity;
       const hasTopic=a.topic&&a.topic.trim();
-      const displayName=isOther&&hasTopic?a.topic.trim():a.subject;
+      const displayName=isExamAnalysis?'تحلیل آزمون':(isOther&&hasTopic?a.topic.trim():a.subject);
       const showTopicLine=!isOther||!hasTopic;
       let timeStr='';
       if(a.startMin!=null&&a.endMin!=null)timeStr=`${minToStr(a.startMin)} — ${minToStr(a.endMin)}`;
       let sub=timeStr?timeStr+' • ':'';sub+=fa(a.minutes)+' دقیقه';
+      if(isExamAnalysis)sub+=` • ${esc(a.examName||'آزمون')}`;
       if(a.tests){
         const t=a.tests.correct+a.tests.wrong+a.tests.blank;
         const p=t?Math.max(0,Math.round((3*a.tests.correct-a.tests.wrong)/(3*t)*100)):0;
         sub+=` • ${fa(t)} تست • ${fa(p)}٪`;
       }
-      const topicLineHtml=showTopicLine
-        ? (hasTopic?`<div class="act-agenda-topic">${esc(a.topic)}</div>`:`<div class="act-agenda-topic no-topic">بدون مبحث</div>`)
-        : (isOther?`<div class="act-agenda-topic other-note">📌 سایر فعالیت</div>`:'');
-      const examAttrs=a.isExamActivity?` data-exam-activity="${esc(a.id.slice(5))}"`:'';
+      const topicLineHtml=isExamAnalysis
+        ? `<div class="act-agenda-topic">${esc(a.examName||a.topic||'آزمون')}</div>`
+        : (showTopicLine
+          ? (hasTopic?`<div class="act-agenda-topic">${esc(a.topic)}</div>`:`<div class="act-agenda-topic no-topic">بدون مبحث</div>`)
+          : (isOther?`<div class="act-agenda-topic other-note">📌 سایر فعالیت</div>`:''));
+      const examId=a.examId||String(a.id).replace(/^(exam-|analysis-)/,'');
+      const examAttrs=isExamAnalysis?` data-exam-analysis-activity="${esc(examId)}"`:(a.isExamActivity?` data-exam-activity="${esc(examId)}"`:'');
       const actions=a.isExamActivity
-        ? `<button class="li-edit" data-edit="${esc(a.id)}" title="ویرایش زمان آزمون">✎</button>`
+        ? `<button class="li-edit" data-edit="${esc(a.id)}" title="${isExamAnalysis?'ویرایش زمان تحلیل':'ویرایش زمان آزمون'}">✎</button>`
         : `<button class="li-edit" data-edit="${esc(a.id)}">✎</button><button class="li-del" data-del="${esc(a.id)}">×</button>`;
-      html+=`<li class="act-agenda-item${a.isExamActivity?' exam-agenda-item':''}"${examAttrs}><span class="act-agenda-dot" style="--c:${c}"></span><div class="act-agenda-card"><div class="act-agenda-top"><div class="min-w-0 flex-1"><div class="act-agenda-title">${a.isExamActivity?'📝 ':''}${esc(displayName)}</div>${topicLineHtml}</div><div class="act-agenda-actions">${actions}</div></div><div class="act-agenda-sub">${sub}</div></div></li>`;
+      html+=`<li class="act-agenda-item${a.isExamActivity?' exam-agenda-item':''}${isExamAnalysis?' exam-analysis-item':''}"${examAttrs}><span class="act-agenda-dot" style="--c:${c}"></span><div class="act-agenda-card"><div class="act-agenda-top"><div class="min-w-0 flex-1"><div class="act-agenda-title">${a.isExamActivity?'📝 ':''}${esc(displayName)}</div>${topicLineHtml}</div><div class="act-agenda-actions">${actions}</div></div><div class="act-agenda-sub">${sub}</div></div></li>`;
     });
     if(actsInDay.length>50){
       html+=`<div class="act-more-chip" data-more-day="${k}">×${actsInDay.length-50} فعالیت دیگر + نمایش بیشتر</div>`;
@@ -18447,6 +18504,11 @@ function refreshActivityViews(){
   if(typeof renderWeeklyReport==='function')renderWeeklyReport();
 }
 document.getElementById('actList').addEventListener('click',(e)=>{
+  const analysisItem=e.target.closest('[data-exam-analysis-activity]');
+  if(analysisItem){
+    if(typeof openExamAnalysisTimeModal==='function')openExamAnalysisTimeModal(analysisItem.dataset.examAnalysisActivity,refreshActivityViews);
+    return;
+  }
   const examItem=e.target.closest('[data-exam-activity]');
   if(examItem){
     if(typeof openExamTimeModal==='function')openExamTimeModal(examItem.dataset.examActivity,refreshActivityViews);
@@ -18454,6 +18516,10 @@ document.getElementById('actList').addEventListener('click',(e)=>{
   }
   const ed=e.target.closest('[data-edit]');
   if(ed){
+    if(ed.dataset.edit.startsWith('analysis-')){
+      if(typeof openExamAnalysisTimeModal==='function')openExamAnalysisTimeModal(ed.dataset.edit.slice(9),refreshActivityViews);
+      return;
+    }
     if(ed.dataset.edit.startsWith('exam-')){
       if(typeof openExamTimeModal==='function')openExamTimeModal(ed.dataset.edit.slice(5),refreshActivityViews);
       return;
@@ -18574,6 +18640,10 @@ function openEditActivityModal(a,onDone,draft){
   };
 }
 function openActivityInfo(id){
+  if(id&&id.startsWith('analysis-')){
+    if(typeof openExamAnalysisTimeModal==='function')openExamAnalysisTimeModal(id.slice(9),refreshActivityViews);
+    return;
+  }
   if(id&&id.startsWith('exam-')){
     if(typeof openExamTimeModal==='function')openExamTimeModal(id.slice(5),refreshActivityViews);
     return;
@@ -19650,7 +19720,7 @@ function openNewExamModal(presetDate,draft){
       }
     });
     if(!questions.length){toast('تعداد سؤال آزمون باید بیشتر از صفر باشد');return;}
-    const exam={id:uid(),kind,provider:kind==='mock'?(provider?.value==='ghalamchi'?'ghalamchi':'maz'):null,name,date,startMin:sMin,endMin:eMin,hasResults:false,subjects:null,includedSubjects:subjectOrder.slice(),subjectOrder:subjectOrder.slice(),questionOrder:questions.map(question=>question.id),totalTaraz:null,participants:null,rankCountry:null,rankRegion:null,topics:Object.fromEntries(Object.entries(examTopics).filter(([,topics])=>topics.length).map(([subject,topics])=>[subject,topics.slice()])),questions,ts:Date.now()};
+    const exam={id:uid(),kind,provider:kind==='mock'?(provider?.value==='ghalamchi'?'ghalamchi':'maz'):null,name,date,startMin:sMin,endMin:eMin,analysisMin:0,hasResults:false,subjects:null,includedSubjects:subjectOrder.slice(),subjectOrder:subjectOrder.slice(),questionOrder:questions.map(question=>question.id),totalTaraz:null,participants:null,rankCountry:null,rankRegion:null,topics:Object.fromEntries(Object.entries(examTopics).filter(([,topics])=>topics.length).map(([subject,topics])=>[subject,topics.slice()])),questions,ts:Date.now()};
     state.exams.push(exam);save();closeModal();renderExamSection();renderDashboard();toast('ساخته شد ✓');
     setTimeout(()=>openExamDetail(exam.id),150);
   };
@@ -19938,7 +20008,10 @@ function openExamTimeModal(examId,onDone,draft){
       <button class="btn ghost" id="etFullSettings" type="button">تنظیمات کامل</button>
       <button class="btn primary flex-1" id="etSave" type="button">ذخیره زمان</button>
     </div>
-    <div class="mt-8 text-center"><button class="btn ghost" id="etDetails" type="button">مشاهده جزئیات آزمون</button></div>
+    <div class="row mt-8">
+      <button class="btn ghost" id="etAnalysisTime" type="button" title="ثبت زمان تحلیل آزمون">📝 تحلیل</button>
+      <button class="btn ghost" id="etDetails" type="button">مشاهده جزئیات آزمون</button>
+    </div>
   `);
   const startTp=mountTimePair('etStart',document.getElementById('etStartWrap'),{value:+initialStart});
   const endTp=mountTimePair('etEnd',document.getElementById('etEndWrap'),{value:+initialEnd});
@@ -19949,6 +20022,10 @@ function openExamTimeModal(examId,onDone,draft){
   document.getElementById('etFullSettings').onclick=()=>{
     closeModal();
     openExamSettingsModal(examId,currentDraft());
+  };
+  document.getElementById('etAnalysisTime').onclick=()=>{
+    closeModal();
+    openExamAnalysisTimeModal(examId,onDone);
   };
   document.getElementById('etDetails').onclick=()=>{
     closeModal();
@@ -19967,6 +20044,52 @@ function openExamTimeModal(examId,onDone,draft){
     if(typeof renderTodayBoard==='function')renderTodayBoard();
     if(typeof onDone==='function')onDone();
     toast('زمان آزمون ذخیره شد ✓');
+  };
+}
+
+/* Analysis time belongs to the same exam and date, but is kept as its own
+   activity so reports can show it separately while still counting it under
+   «آزمون». */
+function openExamAnalysisTimeModal(examId,onDone){
+  const exam=state.exams.find(e=>e.id===examId);
+  if(!exam)return;
+  const currentMin=examAnalysisMinutes(exam);
+  openModal(`
+    <div class="modal-head">
+      <div class="card-title">📝 زمان تحلیل آزمون</div>
+      <button class="icon-btn" data-close>✕</button>
+    </div>
+    <div class="fw-700 fs-13 mt-8">${esc(exam.name||state.settings.examName||'آزمون')}</div>
+    <div class="muted fs-12 mt-4">${esc(keyLabel(exam.date))} • زمان تحلیل جزو مجموع آزمون حساب میشود و جداگانه هم نمایش داده میشود.</div>
+    <label class="lbl mt-12">مدت تحلیل (دقیقه)</label>
+    <input class="input" id="eatMinutes" type="text" inputmode="numeric" dir="ltr" value="${esc(toFaDigits(String(currentMin)))}" placeholder="مثلاً ۴۵">
+    <div class="row mt-16">
+      ${currentMin>0?'<button class="btn danger" id="eatClear" type="button">پاک کردن</button>':''}
+      <button class="btn primary flex-1" id="eatSave" type="button">ذخیره زمان تحلیل</button>
+    </div>
+  `);
+  const clearBtn=document.getElementById('eatClear');
+  if(clearBtn)clearBtn.onclick=()=>{
+    exam.analysisMin=0;
+    save();closeModal();
+    renderExamSection();renderDashboard();
+    if(typeof renderPlan==='function')renderPlan();
+    if(typeof renderActivityList==='function')renderActivityList();
+    if(typeof renderTodayBoard==='function')renderTodayBoard();
+    if(typeof onDone==='function')onDone();
+    toast('زمان تحلیل پاک شد');
+  };
+  document.getElementById('eatSave').onclick=()=>{
+    const minutes=readInt(document.getElementById('eatMinutes').value,NaN);
+    if(!Number.isFinite(minutes)||minutes<0||minutes>1440){toast('مدت تحلیل را بین ۰ و ۱۴۴۰ دقیقه وارد کن');return;}
+    exam.analysisMin=minutes;
+    save();closeModal();
+    renderExamSection();renderDashboard();
+    if(typeof renderPlan==='function')renderPlan();
+    if(typeof renderActivityList==='function')renderActivityList();
+    if(typeof renderTodayBoard==='function')renderTodayBoard();
+    if(typeof onDone==='function')onDone();
+    toast('زمان تحلیل ذخیره شد ✓');
   };
 }
 function renderExamSettingsTopics(box,examTopics,subjects=state.subjects.filter(s=>s.type==='specialized')){
@@ -23948,9 +24071,9 @@ function computeWeeklyData(){
   const otherWeekActs=allWeekActs.filter(a=>a.subject===OTHER_SUBJECT);
   const subs=[...subjectsForPie(),{name:EXAM_SUBJECT,color:EXAM_COLOR}];
   const subjects=subs.map(s=>{
-    const days=keys.map(k=>{const acts=studyWeekActs.filter(a=>a.subject===s.name&&a.date===k);const topics=[...new Set(acts.map(a=>a.topic).filter(Boolean))];const time=sumMinutes(acts);const tb=testsBreakdown(acts);return{topics,time,...tb};});
-    const all=studyWeekActs.filter(a=>a.subject===s.name);const totalTB=testsBreakdown(all);
-    return{name:s.name,color:s.color,days,total:{time:sumMinutes(all),...totalTB}};
+    const days=keys.map(k=>{const acts=studyWeekActs.filter(a=>a.subject===s.name&&a.date===k);const topics=[...new Set(acts.map(a=>a.topic).filter(Boolean))];const time=sumMinutes(acts);const analysisTime=sumMinutes(acts.filter(a=>a.isExamAnalysisActivity));const tb=testsBreakdown(acts);return{topics,time,analysisTime,...tb};});
+    const all=studyWeekActs.filter(a=>a.subject===s.name);const totalTB=testsBreakdown(all);const totalAnalysisTime=sumMinutes(all.filter(a=>a.isExamAnalysisActivity));
+    return{name:s.name,color:s.color,days,total:{time:sumMinutes(all),analysisTime:totalAnalysisTime,...totalTB}};
   });
   const otherData=keys.map(k=>{
     const acts=otherWeekActs.filter(a=>a.date===k);
@@ -23958,11 +24081,11 @@ function computeWeeklyData(){
     return{topics,time:sumMinutes(acts)};
   });
   const otherTotalTime=sumMinutes(otherWeekActs);
-  const dailyTotals=keys.map(k=>{const acts=studyWeekActs.filter(a=>a.date===k);const tb=testsBreakdown(acts);return{time:sumMinutes(acts),...tb};});
+  const dailyTotals=keys.map(k=>{const acts=studyWeekActs.filter(a=>a.date===k);const tb=testsBreakdown(acts);return{time:sumMinutes(acts),analysisTime:sumMinutes(acts.filter(a=>a.isExamAnalysisActivity)),...tb};});
   const dailyOther=keys.map(k=>sumMinutes(otherWeekActs.filter(a=>a.date===k)));
   const dailySleep=keys.map(k=>{const sleeps=state.sleeps.filter(s=>s.date===k);return{sleeps,total:sleeps.reduce((sum,s)=>sum+(+s.minutes||0),0)};});
   const dailyPhone=keys.map(k=>{const list=state.phones.filter(p=>p.date===k);return{total:list.reduce((s,p)=>s+(+p.minutes||0),0)};});
-  const grand={time:dailyTotals.reduce((s,d)=>s+d.time,0),c:dailyTotals.reduce((s,d)=>s+d.c,0),w:dailyTotals.reduce((s,d)=>s+d.w,0),b:dailyTotals.reduce((s,d)=>s+d.b,0),otherTime:otherTotalTime};
+  const grand={time:dailyTotals.reduce((s,d)=>s+d.time,0),analysisTime:dailyTotals.reduce((s,d)=>s+d.analysisTime,0),c:dailyTotals.reduce((s,d)=>s+d.c,0),w:dailyTotals.reduce((s,d)=>s+d.w,0),b:dailyTotals.reduce((s,d)=>s+d.b,0),otherTime:otherTotalTime};
   grand.t=grand.c+grand.w+grand.b;
   grand.pct=grand.t?Math.max(0,Math.round((3*grand.c-grand.w)/(3*grand.t)*100)):0;
   grand.allTime=grand.time+grand.otherTime;
@@ -23985,6 +24108,7 @@ function buildWeeklyTableHTML(data){
       const topicsHTML=d.topics.length?`<div class="topic-list">${d.topics.map(t=>`<div class="topic-item" title="${esc(t)}">${esc(t)}</div>`).join('')}</div>`:'';
       const badges=[];
       if(d.time>0)badges.push(`<span class="meta-badge">⏱ ${hmString(d.time)}</span>`);
+      if(d.analysisTime>0)badges.push(`<span class="meta-badge">📝 تحلیل ${hmString(d.analysisTime)}</span>`);
       if(d.t>0)badges.push(testBadge(d.c,d.w,d.b));
       const detailHTML=`${topicsHTML}<div class="meta-badges">${badges.join('')}</div>`;
       const compactHTML=`<span class="cell-time-compact">${timeCompact||'—'}</span>`;
@@ -23992,6 +24116,7 @@ function buildWeeklyTableHTML(data){
     }).join('');
     const totBadges=[];
     if(s.total.time>0){totBadges.push(`<span class="meta-badge">⏱ ${hmString(s.total.time)}</span>`);} 
+    if(s.total.analysisTime>0)totBadges.push(`<span class="meta-badge">📝 تحلیل ${hmString(s.total.analysisTime)}</span>`);
     if(s.total.t>0)totBadges.push(`<span class="meta-badge t-test">📝 ${fa(s.total.t)}</span>`);
     if(s.total.c||s.total.w||s.total.b)totBadges.push(testBadge(s.total.c,s.total.w,s.total.b));
     const totCompact=s.total.time>0?hmTotalStr(s.total.time):'—';
@@ -24016,12 +24141,14 @@ function buildWeeklyTableHTML(data){
     if(!d.time&&!d.t)return`<td class="day-cell text-dim"><span class="cell-time-compact">—</span><span class="cell-full">—</span></td>`;
     const badges=[];
     if(d.time)badges.push(`<span class="meta-badge">⏱ ${hmString(d.time)}</span>`);
+    if(d.analysisTime)badges.push(`<span class="meta-badge">📝 تحلیل ${hmString(d.analysisTime)}</span>`);
     if(d.t)badges.push(`<span class="meta-badge t-test">📝 ${fa(d.t)}</span>`);
     const compact=d.time?hmTotalStr(d.time):'—';
     return`<td class="day-cell"><span class="cell-time-compact">${compact}</span><div class="cell-full"><div class="meta-badges center">${badges.join('')}</div></div></td>`;
   }).join('');
   const grandBadges=[];
   if(data.grand.time)grandBadges.push(`<span class="meta-badge">⏱ ${hmString(data.grand.time)}</span>`);
+  if(data.grand.analysisTime)grandBadges.push(`<span class="meta-badge">📝 تحلیل ${hmString(data.grand.analysisTime)}</span>`);
   if(data.grand.t)grandBadges.push(`<span class="meta-badge t-test">📝 ${fa(data.grand.t)}</span>`);
   if(data.grand.c||data.grand.w||data.grand.b)grandBadges.push(testBadge(data.grand.c,data.grand.w,data.grand.b));
   const grandCompact=data.grand.time?hmTotalStr(data.grand.time):'—';
@@ -24068,12 +24195,13 @@ function buildWeeklyCompactHTML(data){
   const head=data.dayInfo.map((d,i)=>`<div class="wk-h${data.keys[i]===todayKey?' today':''}"><span>${d.dayName.charAt(0)}</span><b>${fa(d.dateNum)}</b></div>`).join('');
   const testsText=o=>(o&&o.t>0)?`<span class="wk-tests">د${fa(o.c)} غ${fa(o.w)} ن${fa(o.b)}</span>`:'';
   const rowHtml=(name,color,days,total,editable)=>{
+    const analysisText=d=>d&&d.analysisTime?`<span class="wk-analysis">تحلیل ${hmTotalStr(d.analysisTime)}</span>`:'';
     const cells=days.map((d,i)=>{
       const k=data.keys[i];const t=d.time||0;
-      return `<div class="wk-c${editable?' editable':''}${t?'':' empty'}" data-subj="${esc(name)}" data-key="${k}" style="${heat(color,t)}">${t?`<b>${hmTotalStr(t)}</b>${testsText(d)}`:''}</div>`;
+      return `<div class="wk-c${editable?' editable':''}${t?'':' empty'}" data-subj="${esc(name)}" data-key="${k}" style="${heat(color,t)}">${t?`<b>${hmTotalStr(t)}</b>${analysisText(d)}${testsText(d)}`:''}</div>`;
     }).join('');
     const totalTime=total&&total.time?hmTotalStr(total.time):'—';
-    return `<div class="wk-row"><div class="wk-n"><i style="background:${color}"></i>${esc(shortName(name))}</div>${cells}<div class="wk-t"><b>${totalTime}</b>${testsText(total)}</div></div>`;
+    return `<div class="wk-row"><div class="wk-n"><i style="background:${color}"></i>${esc(shortName(name))}</div>${cells}<div class="wk-t"><b>${totalTime}</b>${analysisText(total)}${testsText(total)}</div></div>`;
   };
   const rows=data.subjects.map(s=>rowHtml(s.name,s.color,s.days,s.total,s.name!==EXAM_SUBJECT)).join('');
   const otherCells=data.otherData.map((d,i)=>{
@@ -24081,11 +24209,12 @@ function buildWeeklyCompactHTML(data){
     return `<div class="wk-c editable${t?'':' empty'}" data-subj="${esc(OTHER_SUBJECT)}" data-key="${k}" style="${heat(OTHER_COLOR,t)}">${t?`<b>${hmTotalStr(t)}</b>`:''}</div>`;
   }).join('');
   const otherRow=`<div class="wk-row"><div class="wk-n"><i style="background:${OTHER_COLOR}"></i>${esc(OTHER_SUBJECT)}</div>${otherCells}<div class="wk-t"><b>${data.otherTotalTime>0?hmTotalStr(data.otherTotalTime):'—'}</b></div></div>`;
+  const sumAnalysisText=d=>d&&d.analysisTime?`<span class="wk-analysis">تحلیل ${hmTotalStr(d.analysisTime)}</span>`:'';
   const totalCells=data.dailyTotals.map(d=>{
     const t=d.time||0;
-    return `<div class="wk-c${t?'':' empty'}">${t?`<b>${hmTotalStr(t)}</b>${testsText(d)}`:''}</div>`;
+    return `<div class="wk-c${t?'':' empty'}">${t?`<b>${hmTotalStr(t)}</b>${sumAnalysisText(d)}${testsText(d)}`:''}</div>`;
   }).join('');
-  const sumRow=`<div class="wk-row wk-sum"><div class="wk-n">مجموع</div>${totalCells}<div class="wk-t"><b>${data.grand.time?hmTotalStr(data.grand.time):'—'}</b>${testsText(data.grand)}</div></div>`;
+  const sumRow=`<div class="wk-row wk-sum"><div class="wk-n">مجموع</div>${totalCells}<div class="wk-t"><b>${data.grand.time?hmTotalStr(data.grand.time):'—'}</b>${sumAnalysisText(data.grand)}${testsText(data.grand)}</div></div>`;
   const sleepCells=data.dailySleep.map((d,i)=>`<div class="wk-c info" data-sleep-key="${data.keys[i]}">${d.total?`😴 ${hmTotalStr(d.total)}`:''}</div>`).join('');
   const sleepRow=`<div class="wk-row wk-info"><div class="wk-n">😴 خواب</div>${sleepCells}<div class="wk-t"><b>${data.sleepWeekly>0?hmTotalStr(data.sleepWeekly):'—'}</b></div></div>`;
   const phoneCells=data.dailyPhone.map((d,i)=>`<div class="wk-c info" data-phone-key="${data.keys[i]}">${d.total?`📱 ${hmTotalStr(d.total)}`:''}</div>`).join('');
@@ -24364,6 +24493,7 @@ async function generateWeeklyReportCanvas(){
         h += lines.length * topicLineH;
       });
       if(d.time > 0) h += 22;
+      if(d.analysisTime > 0) h += 22;
       if(d.t > 0) h += 22;
       h += 20;
       if(h > maxCellH) maxCellH = h;
@@ -24452,12 +24582,14 @@ async function generateWeeklyReportCanvas(){
         });
       }
       if(d.time>0){cx.textAlign='center';cx.fillStyle='#4de2f5';cx.font='700 16px Vazirmatn, Tahoma, sans-serif';cx.fillText('⏱ '+hmString(d.time),x+dayColW/2,ty);ty+=22;}
+      if(d.analysisTime>0){cx.textAlign='center';cx.fillStyle='#fde68a';cx.font='700 15px Vazirmatn, Tahoma, sans-serif';cx.fillText('📝 تحلیل '+hmString(d.analysisTime),x+dayColW/2,ty);ty+=22;}
       if(d.t>0)drawTriplet(d.c,d.w,d.b,x+dayColW/2,ty,14);
     });
     drawCell(totalLeft,tblY,totalColW,rowH,'',{bg:'rgba(124,92,255,.08)'});
     cx.textAlign='center';cx.textBaseline='middle';const cy=tblY+rowH/2;
     const lines=[];
     if(s.total.time>0)lines.push({t:'⏱ '+hmString(s.total.time),c:'#4de2f5',f:'700 18px'});
+    if(s.total.analysisTime>0)lines.push({t:'📝 تحلیل '+hmString(s.total.analysisTime),c:'#fde68a',f:'700 15px'});
     if(s.total.t>0)lines.push({t:'📝 '+fa(s.total.t)+' تست',c:'#7dd3fc',f:'700 16px'});
     const showTriplet=!!(s.total.c||s.total.w||s.total.b);
     const slots=lines.length+(showTriplet?1:0);
@@ -24502,6 +24634,7 @@ async function generateWeeklyReportCanvas(){
     if(!d.time&&!d.t){cx.textAlign='center';cx.fillStyle='#4b5470';cx.font='500 22px Vazirmatn, Tahoma, sans-serif';cx.fillText('—',x+dayColW/2,tblY+totalsRowH/2);return;}
     let ty=tblY+28;
     if(d.time>0){cx.textAlign='center';cx.fillStyle='#4de2f5';cx.font='700 17px Vazirmatn, Tahoma, sans-serif';cx.fillText('⏱ '+hmString(d.time),x+dayColW/2,ty);ty+=26;}
+    if(d.analysisTime>0){cx.textAlign='center';cx.fillStyle='#fde68a';cx.font='700 15px Vazirmatn, Tahoma, sans-serif';cx.fillText('📝 تحلیل '+hmString(d.analysisTime),x+dayColW/2,ty);ty+=26;}
     if(d.t>0)drawTriplet(d.c,d.w,d.b,x+dayColW/2,ty,15);
   });
   drawCell(totalLeft,tblY,totalColW,totalsRowH,'',{bg:'rgba(124,92,255,.16)'});
@@ -24509,6 +24642,7 @@ async function generateWeeklyReportCanvas(){
   const gcy=tblY+totalsRowH/2;
   const glines=[];
   if(data.grand.time>0)glines.push({t:'⏱ '+hmString(data.grand.time),c:'#4de2f5',f:'800 20px'});
+  if(data.grand.analysisTime>0)glines.push({t:'📝 تحلیل '+hmString(data.grand.analysisTime),c:'#fde68a',f:'700 15px'});
   if(data.grand.t>0)glines.push({t:'📝 '+fa(data.grand.t)+' تست',c:'#7dd3fc',f:'700 17px'});
   const showGrandTriplet=!!(data.grand.c||data.grand.w||data.grand.b);
   const gslots=glines.length+(showGrandTriplet?1:0);
@@ -27234,7 +27368,8 @@ readSession();
       subject: 'subject', note: 'note', localOrder: 'local_order'
     }),
     exams: Object.freeze({
-      name: 'name', date: 'date', hasResults: 'has_results',
+      name: 'name', date: 'date', startMin: 'start_min', endMin: 'end_min',
+      analysisMin: 'analysis_min', hasResults: 'has_results',
       totalTaraz: 'total_taraz', subjects: 'subjects',
       questionsCount: 'questions_count', localOrder: 'local_order'
     }),

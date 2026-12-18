@@ -301,9 +301,13 @@ function getReportData(kind,anchor){
   const allActs=countedActivities(keys);
   const acts=allActs.filter((a)=>a.subject!==OTHER_SUBJECT);
   const totalMin=sumMinutes(acts);
+  const analysisMin=sumMinutes(acts.filter((a)=>a.isExamAnalysisActivity));
   const tb=testsBreakdown(acts);
   const subs=[...subjectsForPie(),{name:EXAM_SUBJECT,color:EXAM_COLOR}];
-  const per=subs.map((s)=>({name:s.name,color:s.color,min:sumMinutes(acts.filter((a)=>a.subject===s.name))})).filter((x)=>x.min>0);
+  const per=subs.map((s)=>{
+    const subActs=acts.filter((a)=>a.subject===s.name);
+    return{name:s.name,color:s.color,min:sumMinutes(subActs),analysisMin:sumMinutes(subActs.filter((a)=>a.isExamAnalysisActivity))};
+  }).filter((x)=>x.min>0);
   const tot=totalMin||1;
   per.forEach((p)=>{p.pct=Math.round(p.min/tot*100);p.hours=p.min/60;});
   const perTest=subs.map((s)=>{const subActs=acts.filter((a)=>a.subject===s.name);const t=subActs.reduce((sum,a)=>sum+(a.tests?(a.tests.correct+a.tests.wrong+a.tests.blank):0),0);return{name:s.name,color:s.color,val:t};}).filter((x)=>x.val>0);
@@ -341,7 +345,7 @@ function getReportData(kind,anchor){
   }
 
   return{
-    kind,keys,totalMin,
+    kind,keys,totalMin,analysisMin,
     tests:{c:tb.c,w:tb.w,b:tb.b},
     testTotal:tb.t,testPct:tb.pct,
     per,perTest,startMin,endMin,
@@ -356,7 +360,10 @@ function getReportData(kind,anchor){
 }
 
 function reportCardHTML(d){
-  const rows=d.per.length?d.per.map((p)=>`<div class="rc-row"><div class="n" style="color:${p.color}">${esc(p.name)}</div><div class="t"><div class="f" style="width:${p.pct}%;background:linear-gradient(90deg,${p.color},${p.color}88)"></div></div><div class="v">${fa(p.pct)}٪</div></div>`).join(''):'<div class="muted report-empty">داده‌ای ثبت نشده</div>';
+  const rows=d.per.length?d.per.map((p)=>{
+    const analysis=p.analysisMin>0?`<small class="rc-analysis">تحلیل ${hmTotalStr(p.analysisMin)}</small>`:'';
+    return `<div class="rc-row"><div class="n" style="color:${p.color}">${esc(p.name)}${analysis}</div><div class="t"><div class="f" style="width:${p.pct}%;background:linear-gradient(90deg,${p.color},${p.color}88)"></div></div><div class="v">${fa(p.pct)}٪</div></div>`;
+  }).join(''):'<div class="muted report-empty">داده‌ای ثبت نشده</div>';
   const leftLabel=d.kind==='day'?`${fa(d.daysLeft)} روز مانده`:`${fa(Math.ceil(d.daysLeft/7))} هفته مانده`;
   return`<div class="report-card"><div class="rc-head"><div class="rc-title">${d.title}</div><div class="rc-sub">${d.subtitle}</div></div><div class="rc-stats"><div class="rc-stat"><b>${hmTotalStr(d.totalMin)}</b><span>ساعت مطالعه</span></div><div class="rc-stat"><b>${fa(d.testTotal)}</b><span>تست زده</span></div><div class="rc-stat"><b>${fa(d.testPct)}٪</b><span>درصد تست</span></div></div>${rows}<div class="report-footline">${konkurFootLabel()} — ${leftLabel}</div><div class="report-madeby">Made by MH.Mahdipanah</div></div>`;
 }
@@ -1120,7 +1127,7 @@ function drawReportDetailsSection(x,W,pad,y0,d){
   if(isDay){
     rows=acts.slice().sort((a,b)=>(a.startMin||0)-(b.startMin||0)).map(a=>({
       subject:a.subject,
-      topic:a.topic||'بدون مبحث',
+      topic:a.isExamAnalysisActivity?`تحلیل آزمون${a.examName?' · '+a.examName:''}`:(a.topic||'بدون مبحث'),
       minutes:a.minutes||0,
       c:a.tests?a.tests.correct||0:0,
       w:a.tests?a.tests.wrong||0:0,
@@ -1129,8 +1136,9 @@ function drawReportDetailsSection(x,W,pad,y0,d){
   }else{
     const grouped={};
     acts.forEach(a=>{
-      if(!grouped[a.subject])grouped[a.subject]={minutes:0,c:0,w:0,b:0,topics:new Set()};
+      if(!grouped[a.subject])grouped[a.subject]={minutes:0,analysisMin:0,c:0,w:0,b:0,topics:new Set()};
       grouped[a.subject].minutes+=(a.minutes||0);
+      if(a.isExamAnalysisActivity)grouped[a.subject].analysisMin+=(a.minutes||0);
       if(a.tests){grouped[a.subject].c+=a.tests.correct||0;grouped[a.subject].w+=a.tests.wrong||0;grouped[a.subject].b+=a.tests.blank||0;}
       if(a.topic&&String(a.topic).trim())grouped[a.subject].topics.add(String(a.topic).trim());
     });
@@ -1149,6 +1157,7 @@ function drawReportDetailsSection(x,W,pad,y0,d){
         const shown=topicsArr.slice(0,3).join(' · ');
         topicStr=topicsArr.length>3?`${shown} · +${fa(topicsArr.length-3)}`:shown;
       }
+      if(g.analysisMin>0)topicStr=`تحلیل ${hmTotalStr(g.analysisMin)} · ${topicStr}`;
       return{subject:name,topic:topicStr,minutes:g.minutes,c:g.c,w:g.w,b:g.b};
     });
   }

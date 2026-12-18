@@ -104,26 +104,33 @@ test('explicit shortcut converts a half-space', () => {
   assert.strictEqual(input.value, 'می\u200cکنم');
 });
 
-test('exam time is counted as an activity once its day arrives', () => {
-  const core = loadFunctions('js/01-core.js', ['countedActivities'], {
+test('exam and analysis time are counted once their day arrives', () => {
+  const core = loadFunctions('js/01-core.js', ['examAnalysisMinutes', 'countedActivities'], {
     state: {
       activities: [{ id: 'a1', date: 'today', minutes: 60, subject: 'فیزیک' }],
       exams: [
-        { id: 'e1', date: 'today', startMin: 480, endMin: 660, hasResults: false },
+        { id: 'e1', date: 'today', startMin: 480, endMin: 660, analysisMin: 45, hasResults: false },
         { id: 'e2', date: 'future', startMin: 480, endMin: 660, hasResults: false }
       ],
       settings: { examName: 'آزمون' }
     },
+    readInt: utils.readInt,
     EXAM_SUBJECT: 'آزمون',
     jdnFromKey: (key) => key === 'today' ? 100 : 101,
     TODAY_JDN: 100
   });
   const acts = core.countedActivities(['today', 'future']);
-  assert.strictEqual(acts.length, 2);
   const examAct = acts.find(a => a.id === 'exam-e1');
+  const analysisAct = acts.find(a => a.id === 'analysis-e1');
   assert(examAct, 'today exam should be present');
   assert.strictEqual(examAct.minutes, 180);
-  assert(!acts.some(a => a.id === 'exam-e2'), 'future exam must not inflate activity');
+  assert(analysisAct, 'analysis must be a separate activity');
+  assert.strictEqual(analysisAct.minutes, 45);
+  assert.strictEqual(analysisAct.topic, 'تحلیل آزمون');
+  assert.strictEqual(analysisAct.examId, 'e1');
+  assert.strictEqual(analysisAct.subject, 'آزمون', 'analysis stays inside the exam aggregate');
+  assert.strictEqual(acts.filter(a => a.subject === 'آزمون').reduce((s, a) => s + a.minutes, 0), 225);
+  assert(!acts.some(a => a.id === 'exam-e2' || a.id === 'analysis-e2'), 'future exam must not inflate activity');
 });
 
 test('exam time editor is wired into settings, timeline and activity list', () => {
@@ -135,6 +142,26 @@ test('exam time editor is wired into settings, timeline and activity list', () =
   assert(/exam\.endMin\s*=\s*newEnd/.test(examSource));
   assert(/openExamTimeModal\(el\.dataset\.examId\)/.test(planSource));
   assert(/data-exam-activity/.test(activitySource));
+});
+
+test('analysis time has its own editor from quick start and the activity list', () => {
+  const examSource = read('js/05-exam.js');
+  const activitySource = read('js/04-activity.js');
+  const sqlSource = read('js/13-sql-api.js');
+  const migration = read('server/sql/004_exam_time.sql');
+  assert(/function\s+openExamAnalysisTimeModal\s*\(/.test(examSource));
+  assert(/exam\.analysisMin\s*=\s*minutes/.test(examSource));
+  assert(/id="etAnalysisTime"/.test(examSource));
+  assert(/data-exam-analysis=/.test(activitySource));
+  assert(/openExamAnalysisTimeModal\(analysisItem\.dataset\.examAnalysisActivity/.test(activitySource));
+  assert(/analysisMin: 'analysis_min'/.test(sqlSource));
+  assert(/ADD COLUMN IF NOT EXISTS analysis_min/.test(migration));
+  const reportsSource = read('js/09-reports.js');
+  const dashboardSource = read('js/02-dashboard.js');
+  assert(/analysisTime/.test(reportsSource), 'weekly table and PNG must track analysis time');
+  assert(/📝 تحلیل /.test(reportsSource), 'weekly outputs must label analysis time');
+  assert(/analysisMin/.test(dashboardSource), 'dashboard report data must expose analysis time');
+  assert(/تحلیل \$\{hmTotalStr\(g\.analysisMin\)\}/.test(dashboardSource), 'dashboard PNG must print analysis time separately');
 });
 
 console.log('exam-time / half-space regression tests:');

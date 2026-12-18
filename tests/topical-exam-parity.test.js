@@ -56,7 +56,12 @@ const state = {
 
 test('normalization repairs topical subject scope and drops stale taraz/rank', () => {
   const core = loadFunctions('js/01-core.js', ['normalizeExam'], {
-    uid: () => 'new-id', TODAY_KEY: 'today', normalizeQuestion: (q) => q, state
+    uid: () => 'new-id', TODAY_KEY: 'today', normalizeQuestion: (q) => q,
+    readInt: (value, fallback = 0) => {
+      const n = Number(String(value == null ? '' : value).replace(/[^0-9.\-]/g, ''));
+      return Number.isFinite(n) ? Math.trunc(n) : fallback;
+    },
+    state
   });
   const exam = core.normalizeExam({
     id: 't1', kind: 'topical', name: 'مبحثی', includedSubjects: [],

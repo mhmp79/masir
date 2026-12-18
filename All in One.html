@@ -19688,6 +19688,7 @@ document.getElementById('closeExamOverlay').onclick=closeExamDetail;
    the header text button takes over as the edit/save control. */
 function startExamAnswerMode(){
   examCursorIndex=0;
+  examKeyboardMode=true;
   examAnswerMode=true;
   renderExamOverlay();
 }
@@ -20068,6 +20069,7 @@ function renderExamInputTab(exam,box){
   });
   html+=`<div class="sheet-grid">${gridHtml}</div>`;
   box.innerHTML=html;
+  const rowById=new Map([...box.querySelectorAll('.ist-row')].map(row=>[row.dataset.qid,row]));
   /* Only the row that changed is rewritten. The old version updated every row
      on each answer, which became visibly laggy on large exams. */
   const refreshInputState=(changed,all)=>{
@@ -20085,10 +20087,10 @@ function renderExamInputTab(exam,box){
       else if(status==='blank')b++;
     });
     const answered=c+w+b;
-    box.querySelector('.fast-summary').innerHTML=`<span>پاسخ‌داده‌شده: <b>${fa(answered.length)}</b>/${fa(eligible)}</span><span class="text-ok">✓ <b>${fa(c)}</b></span><span class="text-rose">✗ <b>${fa(w)}</b></span><span class="text-soft">ن <b>${fa(b)}</b></span><span class="exam-excluded-count">👻 گوست: <b>${fa(excluded)}</b></span>`;
+    box.querySelector('.fast-summary').innerHTML=`<span>پاسخ‌داده‌شده: <b>${fa(answered)}</b>/${fa(eligible)}</span><span class="text-ok">✓ <b>${fa(c)}</b></span><span class="text-rose">✗ <b>${fa(w)}</b></span><span class="text-soft">ن <b>${fa(b)}</b></span><span class="exam-excluded-count">👻 گوست: <b>${fa(excluded)}</b></span>`;
     const rowsToUpdate=all
-      ?[...box.querySelectorAll('.ist-row')]
-      :(changed?[...box.querySelectorAll('.ist-row')].filter(row=>row.dataset.qid===changed.id):[]);
+      ?rowById.values()
+      :(changed?[rowById.get(changed.id)].filter(Boolean):[]);
     rowsToUpdate.forEach(row=>{
       const question=questionById.get(row.dataset.qid);
       if(!question)return;
@@ -20107,10 +20109,16 @@ function renderExamInputTab(exam,box){
         button.classList.toggle('on-x',status==='excluded'&&button.dataset.st==='excluded');
       });
     });
-    if(examKeyboardMode){
-      const cursor=box.querySelector('.ist-row.cursor');
-      if(cursor)cursor.scrollIntoView({block:'nearest',inline:'nearest'});
+    /* Keep the highlighted question in sync even when no answer changed
+       (arrow keys, row focus or the first answer of a new session). */
+    const cursorQuestion=sorted[examCursorIndex];
+    const wanted=examKeyboardMode&&cursorQuestion?rowById.get(cursorQuestion.id):null;
+    const current=box.querySelector('.ist-row.cursor');
+    if(current!==wanted){
+      if(current)current.classList.remove('cursor');
+      if(wanted)wanted.classList.add('cursor');
     }
+    if(examKeyboardMode&&wanted)wanted.scrollIntoView({block:'nearest',inline:'nearest'});
   };
   refreshInputState(null,true);
   document.getElementById('kbToggleBtn').onclick=()=>{examKeyboardMode=!examKeyboardMode;renderExamOverlay();};

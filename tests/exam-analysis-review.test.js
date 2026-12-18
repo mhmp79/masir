@@ -5,6 +5,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -65,6 +66,62 @@ test('answer entry updates only the changed row', () => {
   assert(/refreshInputState\(question\)/.test(examJs), 'single answers must pass the changed question');
 });
 
+test('keyboard entry turns keyboard mode on and moves the visible cursor', () => {
+  assert(/function startExamAnswerMode\(\)\{\s*examCursorIndex=0;\s*examKeyboardMode=true;\s*examAnswerMode=true;/.test(examJs),
+    'starting answer mode must enable keyboard entry');
+
+  const marker='const refreshInputState=(changed,all)=>{';
+  const start=examJs.indexOf(marker);
+  assert(start>=0,'refresh helper not found');
+  const endToken='\n  };';
+  const end=examJs.indexOf(endToken,start);
+  assert(end>=0,'refresh helper end not found');
+  const fnSrc=examJs.slice(start,end+endToken.length);
+
+  const makeRow=(id)=>{
+    const classes=new Set();
+    return {
+      dataset:{qid:id,status:'pending'},
+      classList:{
+        toggle(name,on){if(on)classes.add(name);else classes.delete(name);},
+        add(name){classes.add(name);},
+        remove(name){classes.delete(name);},
+        contains(name){return classes.has(name);}
+      },
+      hasCursor:()=>classes.has('cursor'),
+      querySelector(selector){return selector==='.snum'?{innerHTML:'',title:''}:null;},
+      querySelectorAll(selector){return selector==='.ist-b'?['correct','wrong','blank','excluded'].map(st=>({dataset:{st},classList:{toggle(){}}})):[];},
+      scrollIntoView(){this.scrolled=true;}
+    };
+  };
+  const rows=[makeRow('q1'),makeRow('q2')];
+  const summary={innerHTML:''};
+  const box={
+    querySelector(selector){
+      if(selector==='.fast-summary')return summary;
+      if(selector==='.ist-row.cursor')return rows.find(row=>row.hasCursor())||null;
+      return null;
+    }
+  };
+  const sorted=[{id:'q1',number:1,status:'pending'},{id:'q2',number:2,status:'pending'}];
+  const questionById=new Map(sorted.map(q=>[q.id,q]));
+  const context={box,rows,sorted,questionById,qStatus:(q)=>q.status||'pending',fa:(n)=>String(n),examKeyboardMode:true,examCursorIndex:0};
+  const refresh=vm.runInNewContext(
+    `const rowById=new Map(rows.map(row=>[row.dataset.qid,row]));\n${fnSrc}\nrefreshInputState;`,
+    context
+  );
+  refresh(null,true);
+  assert(rows[0].hasCursor()&&!rows[1].hasCursor(),'the first row starts highlighted');
+  context.examCursorIndex=1;
+  refresh();
+  assert(!rows[0].hasCursor()&&rows[1].hasCursor(),'arrow-key movement must move the cursor');
+  sorted[0].status='correct';
+  refresh(sorted[0]);
+  assert.strictEqual(rows[0].dataset.status,'correct','the answer must be painted on its own row');
+  assert(!rows[0].hasCursor()&&rows[1].hasCursor(),'the cursor must stay on the next question after an answer');
+  assert(summary.innerHTML.includes('<b>1</b>/'),'the summary must count answers as a number');
+});
+
 test('breakpoint changes resync exam panels without a reload', () => {
   assert(/matchMedia\('\(max-width:767px\)'\)/.test(examJs), 'mobile breakpoint must be observed');
   assert(/addEventListener\('change',sync\)/.test(examJs), 'breakpoint changes must trigger the resync');
@@ -74,7 +131,7 @@ test('breakpoint changes resync exam panels without a reload', () => {
 test('release version is 0.9.505 including the offline cache name', () => {
   assert(coreJs.includes("const APP_VERSION = '0.9.505';"), 'app version must be bumped');
   assert.strictEqual(manifest.version, '0.9.505', 'manifest version must match');
-  assert(serviceWorker.includes('konkur-shell-v0-9-505-r62'), 'cache must bust stale shells');
+  assert(serviceWorker.includes('konkur-shell-v0-9-505-r63'), 'cache must bust stale shells');
 });
 
 console.log('exam-analysis-review tests');

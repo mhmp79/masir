@@ -2374,13 +2374,13 @@ function weekActs(jdn){const keys=weekKeysOf(jdn);return countedActivities(keys)
 function sleepForDay(key){return state.sleeps.filter((s)=>{if(s.date===key)return true;if((s.endDate||s.date)===key&&(s.endDate||s.date)!==s.date)return true;return false;});}
 function examForDay(key){return state.exams.filter((e)=>e.date===key);}
 function subjectsForPie(){return[...state.subjects];}
-function examPctFromCounts(c,w,b,withNegative){c=+c||0;w=+w||0;b=+b||0;const t=c+w+b;if(!t)return null;if(withNegative)return(3*c-w)/(3*t)*100;return(c/t)*100;}
+function examPctFromCounts(c,w,b,withNegative){c=readInt(c,0);w=readInt(w,0);b=readInt(b,0);const t=c+w+b;if(!t)return null;if(withNegative)return(3*c-w)/(3*t)*100;return(c/t)*100;}
 function examTotals(exam){
   let c=0,w=0,b=0;
   const allowed=exam&&exam.kind==='topical'
     ?new Set(examSubjectNames(exam))
     :new Set(specializedSubjectNames());
-  if(exam&&exam.subjects)Object.entries(exam.subjects).forEach(([name,d])=>{if(!allowed.has(name))return;c+=+d.correct||0;w+=+d.wrong||0;b+=+d.blank||0;});
+  if(exam&&exam.subjects)Object.entries(exam.subjects).forEach(([name,d])=>{if(!allowed.has(name))return;c+=readInt(d.correct,0);w+=readInt(d.wrong,0);b+=readInt(d.blank,0);});
   const t=c+w+b;
   return{c,w,b,t,pctNeg:examPctFromCounts(c,w,b,true),pctRaw:examPctFromCounts(c,w,b,false)};
 }

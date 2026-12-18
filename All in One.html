@@ -12908,13 +12908,13 @@ function weekActs(jdn){const keys=weekKeysOf(jdn);return countedActivities(keys)
 function sleepForDay(key){return state.sleeps.filter((s)=>{if(s.date===key)return true;if((s.endDate||s.date)===key&&(s.endDate||s.date)!==s.date)return true;return false;});}
 function examForDay(key){return state.exams.filter((e)=>e.date===key);}
 function subjectsForPie(){return[...state.subjects];}
-function examPctFromCounts(c,w,b,withNegative){c=+c||0;w=+w||0;b=+b||0;const t=c+w+b;if(!t)return null;if(withNegative)return(3*c-w)/(3*t)*100;return(c/t)*100;}
+function examPctFromCounts(c,w,b,withNegative){c=readInt(c,0);w=readInt(w,0);b=readInt(b,0);const t=c+w+b;if(!t)return null;if(withNegative)return(3*c-w)/(3*t)*100;return(c/t)*100;}
 function examTotals(exam){
   let c=0,w=0,b=0;
   const allowed=exam&&exam.kind==='topical'
     ?new Set(examSubjectNames(exam))
     :new Set(specializedSubjectNames());
-  if(exam&&exam.subjects)Object.entries(exam.subjects).forEach(([name,d])=>{if(!allowed.has(name))return;c+=+d.correct||0;w+=+d.wrong||0;b+=+d.blank||0;});
+  if(exam&&exam.subjects)Object.entries(exam.subjects).forEach(([name,d])=>{if(!allowed.has(name))return;c+=readInt(d.correct,0);w+=readInt(d.wrong,0);b+=readInt(d.blank,0);});
   const t=c+w+b;
   return{c,w,b,t,pctNeg:examPctFromCounts(c,w,b,true),pctRaw:examPctFromCounts(c,w,b,false)};
 }
@@ -19248,7 +19248,7 @@ function examAnswerResultMismatches(exam,results){
   return Object.entries(answerCounts).reduce((mismatches,[name,counts])=>{
     if(!counts.total||counts.answered!==counts.total)return mismatches;
     const result=results&&results[name]||{};
-    const resultCounts={correct:+result.correct||0,wrong:+result.wrong||0,blank:+result.blank||0};
+    const resultCounts={correct:readInt(result.correct,0),wrong:readInt(result.wrong,0),blank:readInt(result.blank,0)};
     if(resultCounts.correct!==counts.correct||resultCounts.wrong!==counts.wrong||resultCounts.blank!==counts.blank){
       mismatches.push({name,answers:counts,results:resultCounts});
     }
@@ -20021,7 +20021,7 @@ function renderExamResultsTab(exam,box){
   const rows=names.map(name=>{
     const d=exam.subjects?exam.subjects[name]:null;
     if(!d)return`<tr><td>${esc(name)}</td><td colspan="${isTopical?4:6}" class="text-muted">—</td></tr>`;
-    const c=+d.correct||0,w=+d.wrong||0,b=+d.blank||0;
+    const c=readInt(d.correct,0),w=readInt(d.wrong,0),b=readInt(d.blank,0);
     const pctRaw=examPctFromCounts(c,w,b,false);const pctNeg=examPctFromCounts(c,w,b,true);
     return isTopical
       ?`<tr><td>${esc(name)}</td><td class="text-ok">${fa(c)}</td><td class="text-rose">${fa(w)}</td><td class="text-soft">${fa(b)}</td><td class="text-cyan">${pctNeg==null?'—':fa(Math.round(pctNeg))+'٪'}</td></tr>`
@@ -21028,14 +21028,14 @@ function openExamResultsModal(id){
   openModal(`<div class="modal-head"><div class="card-title text-amber">📊 ثبت نتیجه آزمون</div><button class="icon-btn" data-close>✕</button></div><div class="wr-scroll"><table class="results-table"><thead><tr>${resultHeaders}</tr></thead><tbody id="exResBody"></tbody><tfoot><tr class="total-row"><td class="text-amber">کل</td><td id="exTotC" class="text-ok">۰</td><td id="exTotW" class="text-rose">۰</td><td id="exTotB" class="text-soft">۰</td>${totalFooter}</tr></tfoot></table></div><div id="exResultMismatchStatus"></div>${scoreFields}<button class="btn primary gold mt-18" id="exResSave">ذخیره</button>`);
   const renderBody=()=>{
     document.getElementById('exResBody').innerHTML=examSubjects.map(s=>{
-      const v=values[s.name];const c=+v.correct||0,w=+v.wrong||0,b=+v.blank||0;const pct=examPctFromCounts(c,w,b,true);
+      const v=values[s.name];const c=readInt(v.correct,0),w=readInt(v.wrong,0),b=readInt(v.blank,0);const pct=examPctFromCounts(c,w,b,true);
       const countInputs=['correct','wrong','blank'].map(field=>`<td><input dir="ltr" inputmode="numeric" type="text" min="0" class="ex-subj num-input" data-subj="${esc(s.name)}" data-field="${field}" value="${v[field]}" placeholder="—"></td>`).join('');
       const tarazInput=isTopical?'':`<td><input dir="ltr" inputmode="numeric" type="text" min="0" class="ex-subj num-input" data-subj="${esc(s.name)}" data-field="taraz" value="${v.taraz}" placeholder="—"></td>`;
       return`<tr><td>${esc(s.name)}</td>${countInputs}<td class="text-cyan fw-800">${pct==null?'—':fa(Math.round(pct))+'٪'}</td>${tarazInput}</tr>`;
     }).join('');
     attach();
   };
-  const attach=()=>{document.querySelectorAll('#exResBody .ex-subj').forEach(inp=>{inp.oninput=()=>{const row=inp.closest('tr');const sj=inp.dataset.subj;values[sj][inp.dataset.field]=inp.value;const c=+values[sj].correct||0,w=+values[sj].wrong||0,b=+values[sj].blank||0;const pct=examPctFromCounts(c,w,b,true);row.querySelector('.text-cyan').textContent=pct==null?'—':fa(Math.round(pct))+'٪';updateTotals();};});};
+  const attach=()=>{document.querySelectorAll('#exResBody .ex-subj').forEach(inp=>{inp.oninput=()=>{const row=inp.closest('tr');const sj=inp.dataset.subj;values[sj][inp.dataset.field]=inp.value;const c=readInt(values[sj].correct,0),w=readInt(values[sj].wrong,0),b=readInt(values[sj].blank,0);const pct=examPctFromCounts(c,w,b,true);row.querySelector('.text-cyan').textContent=pct==null?'—':fa(Math.round(pct))+'٪';updateTotals();};});};
   const updateMismatchWarning=()=>{
     const results={};
     examSubjects.forEach(subject=>{
@@ -21048,14 +21048,14 @@ function openExamResultsModal(id){
   renderBody();updateTotals();
   document.getElementById('exResSave').onclick=()=>{
     const subjects={};
-    examSubjects.forEach(s=>{const v=values[s.name];if((v.correct||'').toString().trim()||(v.wrong||'').toString().trim()||(v.blank||'').toString().trim()||(!isTopical&&(v.taraz||'').toString().trim()))subjects[s.name]={correct:+v.correct||0,wrong:+v.wrong||0,blank:+v.blank||0,...(!isTopical?{taraz:v.taraz!==''?+v.taraz:null}:{})};});
+    examSubjects.forEach(s=>{const v=values[s.name];if((v.correct||'').toString().trim()||(v.wrong||'').toString().trim()||(v.blank||'').toString().trim()||(!isTopical&&(v.taraz||'').toString().trim()))subjects[s.name]={correct:readInt(v.correct,0),wrong:readInt(v.wrong,0),blank:readInt(v.blank,0),...(!isTopical?{taraz:v.taraz!==''?readInt(v.taraz,null):null}:{})};});
     exam.subjects=subjects;exam.hasResults=Object.keys(subjects).length>0;if(exam.kind!=='topical')exam.includedSubjects=examSubjects.map(s=>s.name);exam.resultsSource='manual';
     if(isTopical){exam.totalTaraz=null;exam.participants=null;exam.rankCountry=null;exam.rankRegion=null;exam.rank=null;}
     else{
-      const t=document.getElementById('exTotalTaraz').value.trim();exam.totalTaraz=t!==''?+t:null;
-      const p=document.getElementById('exParts').value.trim();exam.participants=p!==''?+p:null;
-      const rc=document.getElementById('exRankC').value.trim();exam.rankCountry=rc!==''?+rc:null;
-      const rr2=document.getElementById('exRankR').value.trim();exam.rankRegion=rr2!==''?+rr2:null;
+      const t=document.getElementById('exTotalTaraz').value.trim();exam.totalTaraz=readInt(t,null);
+      const p=document.getElementById('exParts').value.trim();exam.participants=readInt(p,null);
+      const rc=document.getElementById('exRankC').value.trim();exam.rankCountry=readInt(rc,null);
+      const rr2=document.getElementById('exRankR').value.trim();exam.rankRegion=readInt(rr2,null);
     }
     save();closeModal();renderExamOverlay();renderExamSection();renderDashboard();toast('ذخیره شد ✓');
   };
@@ -21652,7 +21652,7 @@ function renderExamDetailsHTML(exams){
     const rows=names.map((name)=>{
       const d=e.subjects?e.subjects[name]:null;
       if(!d)return`<tr><td>${esc(name)}</td><td colspan="${isTopical?6:7}" class="text-muted">—</td></tr>`;
-      const c=+d.correct||0,w=+d.wrong||0,b=+d.blank||0;
+      const c=readInt(d.correct,0),w=readInt(d.wrong,0),b=readInt(d.blank,0);
       const pctRaw=examPctFromCounts(c,w,b,false);const pctNeg=examPctFromCounts(c,w,b,true);
       const tarazCell=isTopical?'':`<td>${d.taraz!=null?fa(Math.round(d.taraz)):'—'}</td>`;
       return`<tr><td>${esc(name)}</td><td class="text-ok">${fa(c)}</td><td class="text-rose">${fa(w)}</td><td class="text-soft">${fa(b)}</td><td class="text-cyan">${pctRaw==null?'—':fa(Math.round(pctRaw))+'٪'}</td><td class="text-amber">${pctNeg==null?'—':fa(Math.round(pctNeg))+'٪'}</td>${tarazCell}</tr>`;

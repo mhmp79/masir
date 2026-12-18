@@ -43,6 +43,12 @@ function test(name, fn) {
   catch (error) { results.push(`  ✗ ${name}\n      ${error.message}`); process.exitCode = 1; }
 }
 
+const utilsSandbox = { Math, JSON, Set, Map, Number, String, Array, Object, Date };
+utilsSandbox.globalThis = utilsSandbox;
+vm.createContext(utilsSandbox);
+vm.runInContext(read('js/00-utils.js'), utilsSandbox);
+const readInt = utilsSandbox.__masirUtils.readInt;
+
 const state = {
   subjects: [{ name: 'فیزیک', type: 'specialized', color: '#fff' }],
   exams: []
@@ -109,7 +115,8 @@ const renderGlobals = {
   examTotals: () => ({ c: 1, w: 0, b: 0, t: 1, pctNeg: 100, pctRaw: 100 }),
   examPctFromCounts: () => 100,
   examSubjectNames: () => ['فیزیک'],
-  subjColor: () => '#fff'
+  subjColor: () => '#fff',
+  readInt
 };
 
 const topicalExam = {

@@ -18062,7 +18062,7 @@ function focusPopBuildHTML(){
   });
   window.addEventListener('beforeunload', function(){ send('closed'); });
   send('ready');
-<\/script></body></html>`;
+<' + '/script></body></html>`;
 }
 function syncFocusPopWindow(force){
   if(!focusPopWin || focusPopWin.closed){ focusPopWin=null; return; }
@@ -18208,7 +18208,6 @@ function openFocusPopWindow(){
     }
   }catch(e){ console.warn('[focus-pop] manual fallback failed:', e); }
   toast('مرورگر پنجره را مسدود کرد. در Chrome: آیکن کنار آدرس سایت → Site settings → Pop-ups and redirects = Allow.');
-}
 }
 
 window.addEventListener('message', (e)=>{

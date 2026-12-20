@@ -136,7 +136,7 @@ test('breakpoint changes resync exam panels without a reload', () => {
 test('release version is 0.9.505 including the offline cache name', () => {
   assert(coreJs.includes("const APP_VERSION = '0.9.505';"), 'app version must be bumped');
   assert.strictEqual(manifest.version, '0.9.505', 'manifest version must match');
-  assert(serviceWorker.includes('konkur-shell-v0-9-505-r68'), 'cache must bust stale shells');
+  assert(serviceWorker.includes('konkur-shell-v0-9-505-r70'), 'cache must bust stale shells');
 });
 
 console.log('exam-analysis-review tests');

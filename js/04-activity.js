@@ -197,24 +197,87 @@ function openFocusPopWindow(){
     syncFocusPopWindow(true);
     return;
   }
-  const features='popup=yes,width=420,height=420,left=' + Math.max(40,(screen.width||900)-460) + ',top=80,resizable=yes,scrollbars=no';
-  focusPopWin = window.open('', 'masirFocusPop', features);
-  if(!focusPopWin){
-    toast('مرورگر پنجره کوچک را مسدود کرد. اجازه Pop-up بده.');
-    return;
-  }
+  const features='width=420,height=460,left=' + Math.max(40,((window.screen&&screen.availWidth)||window.innerWidth||900)-460) + ',top=80,resizable=yes,scrollbars=yes';
+  const html=focusPopBuildHTML();
+  const winRef=(x)=>{
+    try{ if(!x) return false; if(x.closed) return false; return true; }
+    catch(e){ return !!x; }
+  };
+
+  // Primary: Blob URL popup (single window.open call, no document.write cross-context issues).
+  let url='';
   try{
-    focusPopWin.document.open();
-    focusPopWin.document.write(focusPopBuildHTML());
-    focusPopWin.document.close();
+    const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+    url = URL.createObjectURL(blob);
+    const w = window.open(url, 'masirFocusPop', features);
+    if(winRef(w)){
+      focusPopWin=w;
+      setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(_){} url=''; }, 120000);
+      setTimeout(()=>syncFocusPopWindow(true), 200);
+      return;
+    }
+    // Some browsers return a WindowProxy that reports oddly; give it a moment before giving up.
+    if(w){
+      focusPopWin=w;
+      setTimeout(()=>{
+        try{
+          if(focusPopWin && !focusPopWin.closed){
+            syncFocusPopWindow(true);
+            setTimeout(()=>{ try{ if(url) URL.revokeObjectURL(url); }catch(_){} }, 120000);
+            return;
+          }
+        }catch(_){}
+        try{ if(url) URL.revokeObjectURL(url); }catch(_){}
+        url='';
+        focusPopWin=null;
+      }, 250);
+      return;
+    }
+    try{ if(url) URL.revokeObjectURL(url); }catch(_){}
+    url='';
   }catch(e){
-    console.warn('[focus-pop] could not open popup:', e);
-    try{ focusPopWin.close(); }catch(_){}
-    focusPopWin=null;
-    toast('پنجره کوچک باز نشد.');
-    return;
+    console.warn('[focus-pop] blob popup failed:', e);
+    try{ if(url) URL.revokeObjectURL(url); }catch(_){}
+    url='';
   }
-  setTimeout(()=>syncFocusPopWindow(true), 80);
+
+  // Fallback: about:blank + document.write (same user gesture path).
+  try{
+    const w = window.open('about:blank', 'masirFocusPop', features);
+    if(winRef(w)){
+      try{
+        w.document.open();
+        w.document.write(html);
+        w.document.close();
+      }catch(e){
+        // If writing fails but window exists, still keep it; it may have loaded.
+        console.warn('[focus-pop] document.write failed:', e);
+      }
+      focusPopWin=w;
+      setTimeout(()=>syncFocusPopWindow(true), 200);
+      return;
+    }
+  }catch(e){
+    console.warn('[focus-pop] about:blank popup failed:', e);
+  }
+
+  // Last fallback: normal tab.
+  try{
+    const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+    url = URL.createObjectURL(blob);
+    const w = window.open(url, '_blank');
+    if(winRef(w)){
+      focusPopWin=w;
+      setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(_){} }, 120000);
+      setTimeout(()=>syncFocusPopWindow(true), 300);
+      toast('پاپ‌آپ مسدود بود؛ در یک تب جدید باز شد.');
+      return;
+    }
+    try{ URL.revokeObjectURL(url); }catch(_){}
+  }catch(e){}
+
+  focusPopWin=null;
+  toast('پنجره کوچک باز نشد. در تنظیمات سایت مرورگر، Pop-ups را روی Allow قرار بده (نه Block) و دوباره امتحان کن.');
 }
 
 window.addEventListener('message', (e)=>{

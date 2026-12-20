@@ -56,6 +56,14 @@ if(_activityModeSeg){
 /* ============ FOCUS MODE + TODAY BOARD ============ */
 const focusModeRoot=document.getElementById('focusMode');
 if(focusModeRoot&&focusModeRoot.parentElement!==document.body) document.body.appendChild(focusModeRoot);
+let focusMiniTestsVisible=false;
+try{ focusMiniTestsVisible=localState.getSync('focusMiniTestsVisible')==='1'; }catch(e){}
+
+function setFocusMiniTestsVisible(show){
+  focusMiniTestsVisible=!!show;
+  try{ localState.setSync('focusMiniTestsVisible',focusMiniTestsVisible?'1':'0'); }catch(e){}
+  renderFocusMiniBar();
+}
 
 function actIsLive(){
   try{
@@ -108,6 +116,20 @@ function renderFocusMiniBar(){
     stopBtn.textContent = running ? 'توقف' : 'شروع';
     stopBtn.style.display = (running || hasTime) ? '' : 'none';
   }
+  const tests=document.getElementById('focusMiniTests');
+  if(tests) tests.classList.toggle('hidden',!focusMiniTestsVisible);
+  const toggle=document.getElementById('focusMiniTestsToggle');
+  if(toggle){
+    toggle.classList.toggle('active',focusMiniTestsVisible);
+    toggle.setAttribute('aria-pressed',String(focusMiniTestsVisible));
+    toggle.title=focusMiniTestsVisible?'پنهان کردن شمارنده تست':'نمایش شمارنده تست';
+  }
+  const c=document.getElementById('fmtrkCorrect');
+  const w=document.getElementById('fmtrkWrong');
+  const b=document.getElementById('fmtrkBlank');
+  if(c) c.textContent=fa(String((typeof trkCounts!=='undefined'&&trkCounts.correct)||0));
+  if(w) w.textContent=fa(String((typeof trkCounts!=='undefined'&&trkCounts.wrong)||0));
+  if(b) b.textContent=fa(String((typeof trkCounts!=='undefined'&&trkCounts.blank)||0));
 }
 function openFocusMode(){
   const fm=document.getElementById('focusMode');
@@ -309,6 +331,11 @@ if(_actBoard){
 }
 const _fmClose=document.getElementById('fmClose');
 if(_fmClose) _fmClose.onclick=minimizeFocusMode;
+const _fmPopupBtn=document.getElementById('fmPopupBtn');
+if(_fmPopupBtn) _fmPopupBtn.onclick=()=>{
+  minimizeFocusMode();
+  setFocusMiniTestsVisible(true);
+};
 const _fmBackdrop=document.getElementById('fmBackdrop');
 if(_fmBackdrop) _fmBackdrop.onclick=minimizeFocusMode;
 const _fmCancel=document.getElementById('fmCancel');
@@ -342,6 +369,20 @@ if(_focusMiniStop) _focusMiniStop.onclick=(e)=>{
   if(typeof timerToggle==='function') timerToggle();
   renderFocusMiniBar();
 };
+const _focusMiniTestsToggle=document.getElementById('focusMiniTestsToggle');
+if(_focusMiniTestsToggle) _focusMiniTestsToggle.onclick=(e)=>{
+  e.preventDefault();
+  e.stopPropagation();
+  setFocusMiniTestsVisible(!focusMiniTestsVisible);
+};
+const _focusMiniTests=document.getElementById('focusMiniTests');
+if(_focusMiniTests) _focusMiniTests.addEventListener('click',(e)=>{
+  const btn=e.target.closest('[data-fmtrk]');
+  if(!btn) return;
+  e.preventDefault();
+  e.stopPropagation();
+  adjustTrack(btn.dataset.fmtrk,+btn.dataset.delta||0);
+});
 renderFocusMiniBar();
 setInterval(renderFocusMiniBar,1000);
 
@@ -1080,6 +1121,7 @@ function renderTracker(){
     if(total>0){if(pct<0)pctEl.classList.add('negative');else if(pct>0)pctEl.classList.add('positive');}
   }
   if(typeof updateUnifiedSaveState === 'function'){try{ updateUnifiedSaveState(); }catch(e){}}
+  try{ if(typeof renderFocusMiniBar==='function') renderFocusMiniBar(); }catch(e){}
 }
 function adjustTrack(field,delta){
   trkCounts[field]=Math.max(0,(trkCounts[field]||0)+delta);

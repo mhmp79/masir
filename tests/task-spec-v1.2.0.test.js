@@ -689,9 +689,9 @@ test('FEAT-2: examNoteDrafts and the register button are gone', () => {
   assert.ok(!/data-register-note|ثبت تحلیل/.test(source), 'register button still present');
 });
 
-/* ---------- FEAT-3: topic prefill rule ---------- */
+/* ---------- FEAT-3: topic scope is not a prefill ---------- */
 const topicCore = loadFunctions('js/05-exam.js', ['applyExamTopicsToQuestions']);
-test('FEAT-3: wrong/blank questions are not prefilled from exam topics', () => {
+test('FEAT-3: exam topics never prefill question topics', () => {
   const questions = [
     { id: 'w', subject: 'ریاضی', status: 'wrong', topics: [] },
     { id: 'b', subject: 'ریاضی', status: 'blank', topics: [] },
@@ -700,10 +700,7 @@ test('FEAT-3: wrong/blank questions are not prefilled from exam topics', () => {
   ];
   const exam = { topics: { ریاضی: ['احتمال'] }, questions };
   topicCore.applyExamTopicsToQuestions(exam);
-  assert.deepStrictEqual(Array.from(questions[0].topics), []);
-  assert.deepStrictEqual(Array.from(questions[1].topics), []);
-  assert.deepStrictEqual(Array.from(questions[2].topics), ['احتمال']);
-  assert.deepStrictEqual(Array.from(questions[3].topics), ['احتمال']);
+  questions.forEach(q => assert.deepStrictEqual(Array.from(q.topics), [], q.id + ' must stay untagged'));
 });
 
 /* ---------- FEAT-5: digit helpers ---------- */

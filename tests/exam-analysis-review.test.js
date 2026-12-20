@@ -47,6 +47,11 @@ test('first answer entry is on the page, then editing moves to a text button', (
   assert(!/id="examAnswerModeBtn"/.test(examJs), 'large in-body answer button must be gone');
 });
 
+test('new questions do not inherit the exam topic scope', () => {
+  assert(!/topics:examTopics\.slice\(\)/.test(examJs), 'exam topics must not be copied into a new question');
+  assert(/grade:''\,topics:\[\]\,status:'pending'/.test(examJs), 'new questions start with no topic or grade');
+});
+
 test('typography keeps topic smaller than the note text', () => {
   const topicSize = /\.ac-topic-main\{font-size:(\d+(?:\.\d+)?)px/.exec(examCss);
   const noteSize = /\.ac-note-main\{\s*font-size:(\d+(?:\.\d+)?)px/.exec(examCss);
@@ -131,7 +136,7 @@ test('breakpoint changes resync exam panels without a reload', () => {
 test('release version is 0.9.505 including the offline cache name', () => {
   assert(coreJs.includes("const APP_VERSION = '0.9.505';"), 'app version must be bumped');
   assert.strictEqual(manifest.version, '0.9.505', 'manifest version must match');
-  assert(serviceWorker.includes('konkur-shell-v0-9-505-r65'), 'cache must bust stale shells');
+  assert(serviceWorker.includes('konkur-shell-v0-9-505-r66'), 'cache must bust stale shells');
 });
 
 console.log('exam-analysis-review tests');

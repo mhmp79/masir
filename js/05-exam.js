@@ -2200,11 +2200,11 @@ function openAddQuestionsModal(id){
     const correct=draft.correctOptions[0];
     if(correct==null){toast('جواب درست را مشخص کن');return;}
     const subject=document.getElementById('aqSubject').value;
-    const examTopics=(exam.topics&&exam.topics[subject])||[];
-    const grade=examTopics.length===1?topicGrade(subject,examTopics[0]):'';
+    /* Exam topics define the available scope, not a default selection. A new
+       question stays untagged until the user explicitly picks its topics. */
     exam.questions.push({
       id:uid(),subject,number:Math.max(0,...exam.questions.map(q=>q.number))+1,
-      grade,topics:examTopics.slice(),status:'pending',
+      grade:'',topics:[],status:'pending',
       errorTypes:[],errorDetails:{},specialTags:[],questionTypes:[],
       questionKind:draft.questionKind,options:draft.options.slice(),caseItems:draft.caseItems.slice(),correctOptions:[correct],
       legacyCorrectOptions:[],starred:false,questionText,
@@ -2554,22 +2554,18 @@ function renderExamCompare(){
 }
 
 async function exportExamCompareImage(){
-  const exams=getExamChartData();
-  if(!exams.length){toast('نتیجه‌ای برای خروجی وجود ندارد.');return;}
+  const exams=getExamChartData().filter(e=>e.kind!=='topical');
+  if(!exams.length){toast('آزمون آزمایشیِ دارای نتیجه برای خروجی وجود ندارد.');return;}
   try{
     if(document.fonts){
       await document.fonts.load('800 42px Vazirmatn');
       await document.fonts.ready;
     }
-    const mockExams=exams.filter(e=>e.kind!=='topical');
-    const topicalExams=exams.filter(e=>e.kind==='topical');
+    const mockExams=exams;
     const mockSubjects=state.subjects.filter(s=>s.type==='specialized'&&mockExams.some(e=>e.subjects&&e.subjects[s.name]));
-    const topicalNames=new Set(topicalExams.flatMap(e=>examSubjectNames(e)));
-    const topicalSubjects=state.subjects.filter(s=>topicalNames.has(s.name)&&topicalExams.some(e=>e.subjects&&e.subjects[s.name]));
     const rowHeight=48,tableTop=720;
     const sections=[
-      {list:mockExams,subjects:mockSubjects,includeTaraz:true,title:'مقایسه آزمون‌های آزمایشی'},
-      {list:topicalExams,subjects:topicalSubjects,includeTaraz:false,title:'مقایسه آزمون‌های مبحثی'}
+      {list:mockExams,subjects:mockSubjects,includeTaraz:true,title:'مقایسه آزمون‌های آزمایشی'}
     ].filter(section=>section.list.length);
     let tableEnd=tableTop;
     sections.forEach(section=>{section.top=tableEnd;tableEnd+=42+section.list.length*rowHeight+34;});

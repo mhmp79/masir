@@ -18097,43 +18097,57 @@ function openFocusPopWindow(){
     syncFocusPopWindow(true);
     return;
   }
+
+  // Important: browsers do NOT expose a JS API to "request popup permission".
+  // Popups are allowed only when window.open is called directly from a user gesture.
+  // This function is called from a click handler, so the first window.open below is the real attempt.
   const features='width=420,height=460,left=' + Math.max(40,((window.screen&&screen.availWidth)||window.innerWidth||900)-460) + ',top=80,resizable=yes,scrollbars=yes';
   const html=focusPopBuildHTML();
-  const winRef=(x)=>{
-    try{ if(!x) return false; if(x.closed) return false; return true; }
-    catch(e){ return !!x; }
-  };
 
-  // Primary: Blob URL popup (single window.open call, no document.write cross-context issues).
+  // 1) Most reliable: synchronous window.open in the same user-gesture turn.
+  let w=null;
+  try{
+    w = window.open('', 'masirFocusPop', features);
+  }catch(e){
+    console.warn('[focus-pop] window.open threw:', e);
+    w=null;
+  }
+
+  if(w){
+    focusPopWin=w;
+    try{
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+    }catch(e){
+      console.warn('[focus-pop] document.write failed after window.open:', e);
+      // Window exists; try navigating it to a blob URL as recovery.
+      try{
+        const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+        const url = URL.createObjectURL(blob);
+        w.location.href = url;
+        setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(_){} }, 120000);
+      }catch(e2){
+        console.warn('[focus-pop] blob recovery failed:', e2);
+      }
+    }
+    setTimeout(()=>syncFocusPopWindow(true), 150);
+    return;
+  }
+
+  // 2) Fallback: blob URL (still direct user gesture).
   let url='';
   try{
     const blob = new Blob([html], {type:'text/html;charset=utf-8'});
     url = URL.createObjectURL(blob);
-    const w = window.open(url, 'masirFocusPop', features);
-    if(winRef(w)){
+    w = window.open(url, 'masirFocusPop', features);
+    if(w){
       focusPopWin=w;
       setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(_){} url=''; }, 120000);
       setTimeout(()=>syncFocusPopWindow(true), 200);
       return;
     }
-    // Some browsers return a WindowProxy that reports oddly; give it a moment before giving up.
-    if(w){
-      focusPopWin=w;
-      setTimeout(()=>{
-        try{
-          if(focusPopWin && !focusPopWin.closed){
-            syncFocusPopWindow(true);
-            setTimeout(()=>{ try{ if(url) URL.revokeObjectURL(url); }catch(_){} }, 120000);
-            return;
-          }
-        }catch(_){}
-        try{ if(url) URL.revokeObjectURL(url); }catch(_){}
-        url='';
-        focusPopWin=null;
-      }, 250);
-      return;
-    }
-    try{ if(url) URL.revokeObjectURL(url); }catch(_){}
+    try{ URL.revokeObjectURL(url); }catch(_){}
     url='';
   }catch(e){
     console.warn('[focus-pop] blob popup failed:', e);
@@ -18141,43 +18155,60 @@ function openFocusPopWindow(){
     url='';
   }
 
-  // Fallback: about:blank + document.write (same user gesture path).
-  try{
-    const w = window.open('about:blank', 'masirFocusPop', features);
-    if(winRef(w)){
-      try{
-        w.document.open();
-        w.document.write(html);
-        w.document.close();
-      }catch(e){
-        // If writing fails but window exists, still keep it; it may have loaded.
-        console.warn('[focus-pop] document.write failed:', e);
-      }
-      focusPopWin=w;
-      setTimeout(()=>syncFocusPopWindow(true), 200);
-      return;
-    }
-  }catch(e){
-    console.warn('[focus-pop] about:blank popup failed:', e);
-  }
-
-  // Last fallback: normal tab.
+  // 3) Last fallback: normal tab (if popup windows specifically are blocked).
   try{
     const blob = new Blob([html], {type:'text/html;charset=utf-8'});
     url = URL.createObjectURL(blob);
-    const w = window.open(url, '_blank');
-    if(winRef(w)){
+    w = window.open(url, '_blank');
+    if(w){
       focusPopWin=w;
       setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(_){} }, 120000);
       setTimeout(()=>syncFocusPopWindow(true), 300);
-      toast('پاپ‌آپ مسدود بود؛ در یک تب جدید باز شد.');
+      toast('پنجره پاپ‌آپ باز نشد؛ به‌جای آن در یک تب جدید باز شد.');
       return;
     }
     try{ URL.revokeObjectURL(url); }catch(_){}
-  }catch(e){}
+  }catch(e){ console.warn('[focus-pop] tab fallback failed:', e); }
 
+  // Blocked: show manual button (another direct user click) and explain.
   focusPopWin=null;
-  toast('پنجره کوچک باز نشد. در تنظیمات سایت مرورگر، Pop-ups را روی Allow قرار بده (نه Block) و دوباره امتحان کن.');
+  try{ minimizeFocusMode(); }catch(e){}
+  try{
+    const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+    const manualUrl = URL.createObjectURL(blob);
+    if(typeof openModal==='function'){
+      openModal(`
+        <div class="modal-head">
+          <div class="card-title">باز کردن پنجره کوچک تمرکز</div>
+          <button class="icon-btn" data-close type="button" aria-label="بستن">✕</button>
+        </div>
+        <div class="muted fs-12 mb-10">مرورگر این پنجره را مسدود کرد. روی دکمهٔ زیر بزن (کلیک مستقیم).<br><br>اگر هنوز باز نشد: در Chrome روی آیکن سمت چپ/کنار آدرس سایت بزن → <b>Site settings</b> → <b>Pop-ups and redirects</b> را <b>Allow</b> کن. سپس صفحه را رفرش کن و دوباره امتحان کن.</div>
+        <div class="d-flex gap-8">
+          <button class="btn primary flex-1" type="button" id="focusPopManualOpen">باز کردن پنجره</button>
+          <button class="btn ghost" type="button" data-close>بستن</button>
+        </div>
+      `);
+      setTimeout(()=>{
+        const btn=document.getElementById('focusPopManualOpen');
+        if(btn) btn.onclick=()=>{
+          try{
+            const mw=window.open(manualUrl,'masirFocusPop','width=420,height=460,left='+Math.max(40,((window.screen&&screen.availWidth)||window.innerWidth||900)-460)+',top=80,resizable=yes,scrollbars=yes');
+            if(mw){
+              focusPopWin=mw;
+              setTimeout(()=>{ try{ URL.revokeObjectURL(manualUrl); }catch(_){} }, 120000);
+              setTimeout(()=>syncFocusPopWindow(true), 250);
+              try{ closeModal(); }catch(_){}
+              return;
+            }
+          }catch(e){ console.warn('[focus-pop] manual open failed:', e); }
+          toast('هنوز مسدود است. از تنظیمات سایت در Chrome بخش Pop-ups and redirects را Allow کن.');
+        };
+      },0);
+      return;
+    }
+  }catch(e){ console.warn('[focus-pop] manual fallback failed:', e); }
+  toast('مرورگر پنجره را مسدود کرد. در Chrome: آیکن کنار آدرس سایت → Site settings → Pop-ups and redirects = Allow.');
+}
 }
 
 window.addEventListener('message', (e)=>{

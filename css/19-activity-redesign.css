@@ -262,7 +262,6 @@ body.focus-open { overflow: hidden; }
   overflow: hidden;
 }
 .fm-top { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.fm-top-actions{display:flex;align-items:center;gap:6px}
 .fm-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .fm-dot { flex: 0 0 auto; width: 11px; height: 11px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 4px rgba(124,92,255,.16); }
 .fm-subj { font-size: 15px; font-weight: 900; color: var(--txt); }
@@ -408,7 +407,7 @@ body.focus-open { overflow: hidden; }
 
 .focus-mini-bar{
   position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);
-  z-index:90;display:none;flex-direction:column;align-items:stretch;gap:8px;
+  z-index:90;display:none;align-items:center;gap:10px;
   width:min(440px,calc(100% - 24px));padding:8px 10px;
   margin:0;
   border:1px solid rgba(52,211,153,.3);border-radius:14px;
@@ -416,32 +415,20 @@ body.focus-open { overflow: hidden; }
   box-shadow:0 12px 32px rgba(0,0,0,.35);
 }
 .focus-mini-bar.visible{display:flex}
-.focus-mini-main{display:flex;align-items:center;gap:8px;min-width:0}
 .focus-mini-dot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 4px rgba(52,211,153,.12)}
 .focus-mini-task{display:flex;flex-direction:column;min-width:0;flex:1}
 .focus-mini-task b,.focus-mini-task span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .focus-mini-task b{font-size:11px;color:var(--txt)}
 .focus-mini-task span{font-size:9px;color:var(--muted)}
-#focusMiniTime{font-size:12px;font-weight:800;color:#a7f3d0;font-variant-numeric:tabular-nums;white-space:nowrap}
-#focusMiniResume, #focusMiniStop, .focus-mini-icon{
+#focusMiniTime{font-size:12px;font-weight:800;color:#a7f3d0;font-variant-numeric:tabular-nums}
+#focusMiniResume, #focusMiniStop{
   flex:0 0 auto;padding:7px 10px;border:1px solid rgba(52,211,153,.3);
   border-radius:10px;background:rgba(16,185,129,.12);color:#a7f3d0;
   font-family:inherit;font-size:10px;font-weight:700;cursor:pointer;
 }
-.focus-mini-icon{width:30px;height:30px;padding:0;display:grid;place-items:center;font-size:12px}
-.focus-mini-icon.active{background:rgba(124,92,255,.22);border-color:rgba(124,92,255,.45);color:#c4b5fd}
 #focusMiniStop{
   border-color:rgba(251,113,133,.35);background:rgba(251,113,133,.12);color:#fecaca;
 }
-.focus-mini-tests{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:2px}
-.focus-mini-tests.hidden{display:none}
-.fmtrk{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 7px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);min-width:0}
-.fmtrk-name{font-size:10px;font-weight:700}
-.fmtrk-name.ok{color:#6ee7b7}.fmtrk-name.bad{color:#fda4af}.fmtrk-name.neu{color:#cbd3e8}
-.fmtrk-ctrl{display:flex;align-items:center;gap:5px}
-.fmtrk-ctrl b{min-width:16px;text-align:center;font-size:12px;color:#e8ecf7;font-variant-numeric:tabular-nums}
-.fmtrk-btn{width:22px;height:22px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#e8ecf7;font-size:13px;line-height:1;cursor:pointer;padding:0}
-.fmtrk-btn:active{transform:scale(.94)}
 
 @keyframes act-pulse {
   0%, 100% { box-shadow: 0 0 0 3px rgba(16,185,129,.14); }

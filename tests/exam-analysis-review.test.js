@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 /* Regression checks for the exam-analysis review workflow.
    Run: node tests/exam-analysis-review.test.js */
 
@@ -18,8 +18,8 @@ const serviceWorker = read('sw.js');
 
 const results = [];
 function test(name, fn) {
-  try { fn(); results.push(`  âœ“ ${name}`); }
-  catch (error) { results.push(`  âœ— ${name}\n      ${error.message}`); process.exitCode = 1; }
+  try { fn(); results.push(`  ✓ ${name}`); }
+  catch (error) { results.push(`  ✗ ${name}\n      ${error.message}`); process.exitCode = 1; }
 }
 
 test('analysis cards expose an edit button instead of a whole-card click', () => {
@@ -136,7 +136,7 @@ test('breakpoint changes resync exam panels without a reload', () => {
 test('release version is 0.9.505 including the offline cache name', () => {
   assert(coreJs.includes("const APP_VERSION = '0.9.505';"), 'app version must be bumped');
   assert.strictEqual(manifest.version, '0.9.505', 'manifest version must match');
-  assert(serviceWorker.includes('konkur-shell-v0-9-505-r67'), 'cache must bust stale shells');
+  assert(serviceWorker.includes('konkur-shell-v0-9-505-r66'), 'cache must bust stale shells');
 });
 
 console.log('exam-analysis-review tests');

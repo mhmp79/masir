@@ -8873,7 +8873,6 @@ body.focus-open { overflow: hidden; }
   overflow: hidden;
 }
 .fm-top { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.fm-top-actions{display:flex;align-items:center;gap:6px}
 .fm-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .fm-dot { flex: 0 0 auto; width: 11px; height: 11px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 4px rgba(124,92,255,.16); }
 .fm-subj { font-size: 15px; font-weight: 900; color: var(--txt); }
@@ -9019,7 +9018,7 @@ body.focus-open { overflow: hidden; }
 
 .focus-mini-bar{
   position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);
-  z-index:90;display:none;flex-direction:column;align-items:stretch;gap:8px;
+  z-index:90;display:none;align-items:center;gap:10px;
   width:min(440px,calc(100% - 24px));padding:8px 10px;
   margin:0;
   border:1px solid rgba(52,211,153,.3);border-radius:14px;
@@ -9027,32 +9026,20 @@ body.focus-open { overflow: hidden; }
   box-shadow:0 12px 32px rgba(0,0,0,.35);
 }
 .focus-mini-bar.visible{display:flex}
-.focus-mini-main{display:flex;align-items:center;gap:8px;min-width:0}
 .focus-mini-dot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 4px rgba(52,211,153,.12)}
 .focus-mini-task{display:flex;flex-direction:column;min-width:0;flex:1}
 .focus-mini-task b,.focus-mini-task span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .focus-mini-task b{font-size:11px;color:var(--txt)}
 .focus-mini-task span{font-size:9px;color:var(--muted)}
-#focusMiniTime{font-size:12px;font-weight:800;color:#a7f3d0;font-variant-numeric:tabular-nums;white-space:nowrap}
-#focusMiniResume, #focusMiniStop, .focus-mini-icon{
+#focusMiniTime{font-size:12px;font-weight:800;color:#a7f3d0;font-variant-numeric:tabular-nums}
+#focusMiniResume, #focusMiniStop{
   flex:0 0 auto;padding:7px 10px;border:1px solid rgba(52,211,153,.3);
   border-radius:10px;background:rgba(16,185,129,.12);color:#a7f3d0;
   font-family:inherit;font-size:10px;font-weight:700;cursor:pointer;
 }
-.focus-mini-icon{width:30px;height:30px;padding:0;display:grid;place-items:center;font-size:12px}
-.focus-mini-icon.active{background:rgba(124,92,255,.22);border-color:rgba(124,92,255,.45);color:#c4b5fd}
 #focusMiniStop{
   border-color:rgba(251,113,133,.35);background:rgba(251,113,133,.12);color:#fecaca;
 }
-.focus-mini-tests{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:2px}
-.focus-mini-tests.hidden{display:none}
-.fmtrk{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 7px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);min-width:0}
-.fmtrk-name{font-size:10px;font-weight:700}
-.fmtrk-name.ok{color:#6ee7b7}.fmtrk-name.bad{color:#fda4af}.fmtrk-name.neu{color:#cbd3e8}
-.fmtrk-ctrl{display:flex;align-items:center;gap:5px}
-.fmtrk-ctrl b{min-width:16px;text-align:center;font-size:12px;color:#e8ecf7;font-variant-numeric:tabular-nums}
-.fmtrk-btn{width:22px;height:22px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#e8ecf7;font-size:13px;line-height:1;cursor:pointer;padding:0}
-.fmtrk-btn:active{transform:scale(.94)}
 
 @keyframes act-pulse {
   0%, 100% { box-shadow: 0 0 0 3px rgba(16,185,129,.14); }
@@ -9461,10 +9448,7 @@ body.focus-open { overflow: hidden; }
                 <div class="fm-topic" id="fmTopic"></div>
               </div>
             </div>
-            <div class="fm-top-actions">
-              <button class="fm-close" id="fmPopupBtn" type="button" title="پاپ‌آپ کوچک" aria-label="پاپ‌آپ کوچک">⧉</button>
             <button class="fm-close" id="fmClose" type="button" title="کوچک‌کردن کرنومتر" aria-label="کوچک‌کردن کرنومتر">−</button>
-            </div>
           </div>
 
           <div class="fm-chip" id="fmBlockChip">کرنومتر تمرکز</div>
@@ -9656,43 +9640,14 @@ body.focus-open { overflow: hidden; }
   </main>
 
   <div class="focus-mini-bar" id="focusMiniBar" aria-hidden="true">
-    <div class="focus-mini-main">
-      <span class="focus-mini-dot" id="focusMiniDot"></span>
-      <div class="focus-mini-task">
-        <b id="focusMiniSubject">—</b>
-        <span id="focusMiniTopic">در حال مطالعه</span>
-      </div>
-      <time id="focusMiniTime" dir="ltr">00:00:00</time>
-      <button type="button" class="focus-mini-icon" id="focusMiniTestsToggle" title="نمایش شمارنده تست" aria-label="نمایش شمارنده تست">#</button>
-      <button type="button" id="focusMiniStop">توقف</button>
-      <button type="button" id="focusMiniResume">ادامه</button>
+    <span class="focus-mini-dot" id="focusMiniDot"></span>
+    <div class="focus-mini-task">
+      <b id="focusMiniSubject">—</b>
+      <span id="focusMiniTopic">در حال مطالعه</span>
     </div>
-    <div class="focus-mini-tests hidden" id="focusMiniTests">
-      <div class="fmtrk">
-        <span class="fmtrk-name ok">درست</span>
-        <div class="fmtrk-ctrl">
-          <button type="button" class="fmtrk-btn" data-fmtrk="correct" data-delta="-1">−</button>
-          <b id="fmtrkCorrect">۰</b>
-          <button type="button" class="fmtrk-btn" data-fmtrk="correct" data-delta="1">+</button>
-        </div>
-      </div>
-      <div class="fmtrk">
-        <span class="fmtrk-name bad">غلط</span>
-        <div class="fmtrk-ctrl">
-          <button type="button" class="fmtrk-btn" data-fmtrk="wrong" data-delta="-1">−</button>
-          <b id="fmtrkWrong">۰</b>
-          <button type="button" class="fmtrk-btn" data-fmtrk="wrong" data-delta="1">+</button>
-        </div>
-      </div>
-      <div class="fmtrk">
-        <span class="fmtrk-name neu">نزده</span>
-        <div class="fmtrk-ctrl">
-          <button type="button" class="fmtrk-btn" data-fmtrk="blank" data-delta="-1">−</button>
-          <b id="fmtrkBlank">۰</b>
-          <button type="button" class="fmtrk-btn" data-fmtrk="blank" data-delta="1">+</button>
-        </div>
-      </div>
-    </div>
+    <time id="focusMiniTime" dir="ltr">00:00:00</time>
+    <button type="button" id="focusMiniStop">توقف</button>
+    <button type="button" id="focusMiniResume">ادامهٔ تمرکز</button>
   </div>
 
   <nav class="nav">
@@ -17993,14 +17948,6 @@ if(_activityModeSeg){
 /* ============ FOCUS MODE + TODAY BOARD ============ */
 const focusModeRoot=document.getElementById('focusMode');
 if(focusModeRoot&&focusModeRoot.parentElement!==document.body) document.body.appendChild(focusModeRoot);
-let focusMiniTestsVisible=false;
-try{ focusMiniTestsVisible=localState.getSync('focusMiniTestsVisible')==='1'; }catch(e){}
-
-function setFocusMiniTestsVisible(show){
-  focusMiniTestsVisible=!!show;
-  try{ localState.setSync('focusMiniTestsVisible',focusMiniTestsVisible?'1':'0'); }catch(e){}
-  renderFocusMiniBar();
-}
 
 function actIsLive(){
   try{
@@ -18053,20 +18000,6 @@ function renderFocusMiniBar(){
     stopBtn.textContent = running ? 'توقف' : 'شروع';
     stopBtn.style.display = (running || hasTime) ? '' : 'none';
   }
-  const tests=document.getElementById('focusMiniTests');
-  if(tests) tests.classList.toggle('hidden',!focusMiniTestsVisible);
-  const toggle=document.getElementById('focusMiniTestsToggle');
-  if(toggle){
-    toggle.classList.toggle('active',focusMiniTestsVisible);
-    toggle.setAttribute('aria-pressed',String(focusMiniTestsVisible));
-    toggle.title=focusMiniTestsVisible?'پنهان کردن شمارنده تست':'نمایش شمارنده تست';
-  }
-  const c=document.getElementById('fmtrkCorrect');
-  const w=document.getElementById('fmtrkWrong');
-  const b=document.getElementById('fmtrkBlank');
-  if(c) c.textContent=fa(String((typeof trkCounts!=='undefined'&&trkCounts.correct)||0));
-  if(w) w.textContent=fa(String((typeof trkCounts!=='undefined'&&trkCounts.wrong)||0));
-  if(b) b.textContent=fa(String((typeof trkCounts!=='undefined'&&trkCounts.blank)||0));
 }
 function openFocusMode(){
   const fm=document.getElementById('focusMode');
@@ -18268,11 +18201,6 @@ if(_actBoard){
 }
 const _fmClose=document.getElementById('fmClose');
 if(_fmClose) _fmClose.onclick=minimizeFocusMode;
-const _fmPopupBtn=document.getElementById('fmPopupBtn');
-if(_fmPopupBtn) _fmPopupBtn.onclick=()=>{
-  minimizeFocusMode();
-  setFocusMiniTestsVisible(true);
-};
 const _fmBackdrop=document.getElementById('fmBackdrop');
 if(_fmBackdrop) _fmBackdrop.onclick=minimizeFocusMode;
 const _fmCancel=document.getElementById('fmCancel');
@@ -18306,20 +18234,6 @@ if(_focusMiniStop) _focusMiniStop.onclick=(e)=>{
   if(typeof timerToggle==='function') timerToggle();
   renderFocusMiniBar();
 };
-const _focusMiniTestsToggle=document.getElementById('focusMiniTestsToggle');
-if(_focusMiniTestsToggle) _focusMiniTestsToggle.onclick=(e)=>{
-  e.preventDefault();
-  e.stopPropagation();
-  setFocusMiniTestsVisible(!focusMiniTestsVisible);
-};
-const _focusMiniTests=document.getElementById('focusMiniTests');
-if(_focusMiniTests) _focusMiniTests.addEventListener('click',(e)=>{
-  const btn=e.target.closest('[data-fmtrk]');
-  if(!btn) return;
-  e.preventDefault();
-  e.stopPropagation();
-  adjustTrack(btn.dataset.fmtrk,+btn.dataset.delta||0);
-});
 renderFocusMiniBar();
 setInterval(renderFocusMiniBar,1000);
 
@@ -19058,7 +18972,6 @@ function renderTracker(){
     if(total>0){if(pct<0)pctEl.classList.add('negative');else if(pct>0)pctEl.classList.add('positive');}
   }
   if(typeof updateUnifiedSaveState === 'function'){try{ updateUnifiedSaveState(); }catch(e){}}
-  try{ if(typeof renderFocusMiniBar==='function') renderFocusMiniBar(); }catch(e){}
 }
 function adjustTrack(field,delta){
   trkCounts[field]=Math.max(0,(trkCounts[field]||0)+delta);

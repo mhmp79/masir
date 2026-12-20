@@ -57,282 +57,6 @@ if(_activityModeSeg){
 const focusModeRoot=document.getElementById('focusMode');
 if(focusModeRoot&&focusModeRoot.parentElement!==document.body) document.body.appendChild(focusModeRoot);
 
-let focusPopWin=null;
-let focusPopShowTests=false;
-try{ focusPopShowTests=localState.getSync('focusPopShowTests')==='1'; }catch(e){}
-
-function focusPopIsMobile(){
-  try{ return window.matchMedia && window.matchMedia('(max-width: 768px), (pointer: coarse)').matches; }catch(e){ return false; }
-}
-function focusPopSafeColor(c){
-  const v=String(c||'').trim();
-  return /^#[0-9a-fA-F]{3,8}$/.test(v)||/^rgb(a)?\(/.test(v)||/^hsl(a)?\(/.test(v) ? v : '#7c5cff';
-}
-function focusPopState(){
-  const total = (typeof trkCounts!=='undefined'&&trkCounts) ? ((+trkCounts.correct||0)+(+trkCounts.wrong||0)+(+trkCounts.blank||0)) : 0;
-  return {
-    subject: String(actSubject||'—'),
-    topic: String(actLiveTopic||'در حال مطالعه'),
-    time: document.getElementById('timerDisplay')?.textContent || '00:00:00',
-    running: !!(typeof timerState!=='undefined' && timerState && timerState.isRunning),
-    hasTime: (typeof getTotalStudyMs==='function' ? getTotalStudyMs()>0 : false),
-    color: (typeof subjColor==='function' ? subjColor(actSubject) : '#7c5cff'),
-    counts: {
-      correct: (typeof trkCounts!=='undefined'&&trkCounts)?(+trkCounts.correct||0):0,
-      wrong: (typeof trkCounts!=='undefined'&&trkCounts)?(+trkCounts.wrong||0):0,
-      blank: (typeof trkCounts!=='undefined'&&trkCounts)?(+trkCounts.blank||0):0,
-      total
-    },
-    showTests: !!focusPopShowTests
-  };
-}
-function focusPopBuildHTML(){
-  const s=focusPopState();
-  const esc=(v)=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  const color=focusPopSafeColor(s.color);
-  const faN=(n)=>{ try{ return typeof fa==='function'?fa(String(n)):String(n); }catch(e){ return String(n); } };
-  return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>مسیر - تمرکز</title>
-<style>
-  :root{--bg:#0b1020;--card:#141a2e;--txt:#e8ecf7;--muted:#8b94ad;--stroke:rgba(255,255,255,.1);--acc:${color};}
-  *{box-sizing:border-box} html,body{height:100%}
-  body{margin:0;font-family:Tahoma,Vazirmatn,system-ui,sans-serif;background:radial-gradient(90% 90% at 20% 10%,rgba(124,92,255,.16),transparent 60%),var(--bg);color:var(--txt);display:flex;align-items:center;justify-content:center;padding:10px}
-  .card{width:100%;max-width:420px;background:rgba(20,26,46,.96);border:1px solid var(--stroke);border-radius:16px;padding:14px;box-shadow:0 16px 50px rgba(0,0,0,.35)}
-  .head{display:flex;align-items:center;gap:10px;min-width:0;margin-bottom:10px}
-  .dot{width:10px;height:10px;border-radius:50%;background:var(--acc);flex:0 0 auto;box-shadow:0 0 0 4px rgba(124,92,255,.14)}
-  .meta{min-width:0;flex:1}
-  .subj{font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .topic{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-  .time{font-size:40px;font-weight:900;text-align:center;letter-spacing:1px;margin:8px 0 12px;font-variant-numeric:tabular-nums;direction:ltr}
-  .time.run{color:#c4b5fd}
-  .row{display:flex;gap:8px}
-  button{flex:1;border:1px solid var(--stroke);background:rgba(255,255,255,.05);color:var(--txt);padding:9px 10px;border-radius:10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
-  button.primary{background:rgba(124,92,255,.2);border-color:rgba(124,92,255,.35);color:#ddd6fe}
-  button.stop{background:rgba(251,113,133,.12);border-color:rgba(251,113,133,.35);color:#fecaca}
-  .tests{margin-top:12px;display:${s.showTests?'grid':'none'};grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  .trk{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:8px;text-align:center}
-  .trk .n{font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:700}
-  .trk .n.ok{color:#6ee7b7}.trk .n.bad{color:#fda4af}.trk .n.neu{color:#cbd3e8}
-  .ctrl{display:flex;align-items:center;justify-content:center;gap:8px}
-  .ctrl b{min-width:18px;font-size:16px;font-variant-numeric:tabular-nums}
-  .ctrl button{flex:0 0 auto;width:28px;height:28px;padding:0;border-radius:8px;font-size:16px;line-height:1}
-  .foot{margin-top:10px;font-size:10px;color:var(--muted);text-align:center}
-</style></head>
-<body>
-  <div class="card">
-    <div class="head"><span class="dot" id="dot"></span><div class="meta"><div class="subj" id="subj">${esc(s.subject)}</div><div class="topic" id="topic">${esc(s.topic)}</div></div></div>
-    <div class="time ${s.running?'run':''}" id="time">${esc(s.time)}</div>
-    <div class="row">
-      <button id="toggleBtn" class="${s.running?'stop':'primary'}">${s.running?'توقف':'شروع'}</button>
-      <button id="testsBtn">${s.showTests?'پنهان کردن شمارنده':'نمایش شمارنده تست'}</button>
-    </div>
-    <div class="tests" id="tests">
-      <div class="trk"><div class="n ok">درست</div><div class="ctrl"><button data-k="correct" data-d="-1">−</button><b id="cC">${esc(faN(s.counts.correct))}</b><button data-k="correct" data-d="1">+</button></div></div>
-      <div class="trk"><div class="n bad">غلط</div><div class="ctrl"><button data-k="wrong" data-d="-1">−</button><b id="cW">${esc(faN(s.counts.wrong))}</b><button data-k="wrong" data-d="1">+</button></div></div>
-      <div class="trk"><div class="n neu">نزده</div><div class="ctrl"><button data-k="blank" data-d="-1">−</button><b id="cB">${esc(faN(s.counts.blank))}</b><button data-k="blank" data-d="1">+</button></div></div>
-    </div>
-    <div class="foot" id="foot">مجموع تست: ${esc(faN(s.counts.total))}</div>
-  </div>
-<script>
-  function send(type,payload){ try{ if(window.opener && !window.opener.closed) window.opener.postMessage(Object.assign({__masirFocusPop:1,type:type}, payload||{}), '*'); }catch(e){} }
-  document.getElementById('toggleBtn').onclick=function(){ send('toggle'); };
-  document.getElementById('testsBtn').onclick=function(){
-    var t=document.getElementById('tests'); var show=t.style.display==='none';
-    t.style.display=show?'grid':'none'; this.textContent=show?'پنهان کردن شمارنده':'نمایش شمارنده تست'; send('setTests',{show:show});
-  };
-  document.getElementById('tests').onclick=function(e){
-    var btn=e.target.closest('[data-k]'); if(!btn) return;
-    send('adjust',{field:btn.getAttribute('data-k'), delta:+btn.getAttribute('data-d')||0});
-  };
-  window.addEventListener('message', function(e){
-    var d=e.data||{}; if(d.__masirFocusPopState!==1) return;
-    var s=d.state||{};
-    document.getElementById('subj').textContent=s.subject||'—';
-    document.getElementById('topic').textContent=s.topic||'';
-    var time=document.getElementById('time'); time.textContent=s.time||'00:00:00'; time.className='time'+(s.running?' run':'');
-    var t=document.getElementById('toggleBtn'); t.textContent=s.running?'توقف':'شروع'; t.className=s.running?'stop':'primary';
-    var dot=document.getElementById('dot'); if(s.color) dot.style.background=s.color;
-    var show=!!s.showTests; var tests=document.getElementById('tests'); tests.style.display=show?'grid':'none';
-    document.getElementById('testsBtn').textContent=show?'پنهان کردن شمارنده':'نمایش شمارنده تست';
-    var c=s.counts||{};
-    document.getElementById('cC').textContent=c.correctFa||'0';
-    document.getElementById('cW').textContent=c.wrongFa||'0';
-    document.getElementById('cB').textContent=c.blankFa||'0';
-    document.getElementById('foot').textContent='مجموع تست: '+(c.totalFa||'0');
-  });
-  window.addEventListener('beforeunload', function(){ send('closed'); });
-  send('ready');
-<' + '/script></body></html>`;
-}
-function syncFocusPopWindow(force){
-  if(!focusPopWin || focusPopWin.closed){ focusPopWin=null; return; }
-  const s=focusPopState();
-  const payload={
-    __masirFocusPopState:1,
-    state:{
-      subject:s.subject, topic:s.topic, time:s.time, running:s.running, color:focusPopSafeColor(s.color), showTests:s.showTests,
-      counts:{
-        correct:s.counts.correct, wrong:s.counts.wrong, blank:s.counts.blank, total:s.counts.total,
-        correctFa:(typeof fa==='function'?fa(String(s.counts.correct)):String(s.counts.correct)),
-        wrongFa:(typeof fa==='function'?fa(String(s.counts.wrong)):String(s.counts.wrong)),
-        blankFa:(typeof fa==='function'?fa(String(s.counts.blank)):String(s.counts.blank)),
-        totalFa:(typeof fa==='function'?fa(String(s.counts.total)):String(s.counts.total))
-      }
-    }
-  };
-  try{ focusPopWin.postMessage(payload,'*'); }catch(e){}
-}
-function closeFocusPopWindow(){
-  if(focusPopWin && !focusPopWin.closed){ try{ focusPopWin.close(); }catch(e){} }
-  focusPopWin=null;
-}
-function openFocusPopWindow(){
-  if(focusPopIsMobile()){ toast('پنجره کوچک شناور فقط در دسکتاپ در دسترس است.'); return; }
-  if(!actIsLive() && !(typeof getTotalStudyMs==='function' && getTotalStudyMs()>0)){
-    toast('اول یک فعالیت یا تایمر را شروع کن.');
-    return;
-  }
-  if(focusPopWin && !focusPopWin.closed){
-    try{ focusPopWin.focus(); }catch(e){}
-    syncFocusPopWindow(true);
-    return;
-  }
-
-  // Important: browsers do NOT expose a JS API to "request popup permission".
-  // Popups are allowed only when window.open is called directly from a user gesture.
-  // This function is called from a click handler, so the first window.open below is the real attempt.
-  const features='width=420,height=460,left=' + Math.max(40,((window.screen&&screen.availWidth)||window.innerWidth||900)-460) + ',top=80,resizable=yes,scrollbars=yes';
-  const html=focusPopBuildHTML();
-
-  // 1) Most reliable: synchronous window.open in the same user-gesture turn.
-  let w=null;
-  try{
-    w = window.open('', 'masirFocusPop', features);
-  }catch(e){
-    console.warn('[focus-pop] window.open threw:', e);
-    w=null;
-  }
-
-  if(w){
-    focusPopWin=w;
-    try{
-      w.document.open();
-      w.document.write(html);
-      w.document.close();
-    }catch(e){
-      console.warn('[focus-pop] document.write failed after window.open:', e);
-      // Window exists; try navigating it to a blob URL as recovery.
-      try{
-        const blob = new Blob([html], {type:'text/html;charset=utf-8'});
-        const url = URL.createObjectURL(blob);
-        w.location.href = url;
-        setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(_){} }, 120000);
-      }catch(e2){
-        console.warn('[focus-pop] blob recovery failed:', e2);
-      }
-    }
-    setTimeout(()=>syncFocusPopWindow(true), 150);
-    return;
-  }
-
-  // 2) Fallback: blob URL (still direct user gesture).
-  let url='';
-  try{
-    const blob = new Blob([html], {type:'text/html;charset=utf-8'});
-    url = URL.createObjectURL(blob);
-    w = window.open(url, 'masirFocusPop', features);
-    if(w){
-      focusPopWin=w;
-      setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(_){} url=''; }, 120000);
-      setTimeout(()=>syncFocusPopWindow(true), 200);
-      return;
-    }
-    try{ URL.revokeObjectURL(url); }catch(_){}
-    url='';
-  }catch(e){
-    console.warn('[focus-pop] blob popup failed:', e);
-    try{ if(url) URL.revokeObjectURL(url); }catch(_){}
-    url='';
-  }
-
-  // 3) Last fallback: normal tab (if popup windows specifically are blocked).
-  try{
-    const blob = new Blob([html], {type:'text/html;charset=utf-8'});
-    url = URL.createObjectURL(blob);
-    w = window.open(url, '_blank');
-    if(w){
-      focusPopWin=w;
-      setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(_){} }, 120000);
-      setTimeout(()=>syncFocusPopWindow(true), 300);
-      toast('پنجره پاپ‌آپ باز نشد؛ به‌جای آن در یک تب جدید باز شد.');
-      return;
-    }
-    try{ URL.revokeObjectURL(url); }catch(_){}
-  }catch(e){ console.warn('[focus-pop] tab fallback failed:', e); }
-
-  // Blocked: show manual button (another direct user click) and explain.
-  focusPopWin=null;
-  try{ minimizeFocusMode(); }catch(e){}
-  try{
-    const blob = new Blob([html], {type:'text/html;charset=utf-8'});
-    const manualUrl = URL.createObjectURL(blob);
-    if(typeof openModal==='function'){
-      openModal(`
-        <div class="modal-head">
-          <div class="card-title">باز کردن پنجره کوچک تمرکز</div>
-          <button class="icon-btn" data-close type="button" aria-label="بستن">✕</button>
-        </div>
-        <div class="muted fs-12 mb-10">مرورگر این پنجره را مسدود کرد. روی دکمهٔ زیر بزن (کلیک مستقیم).<br><br>اگر هنوز باز نشد: در Chrome روی آیکن سمت چپ/کنار آدرس سایت بزن → <b>Site settings</b> → <b>Pop-ups and redirects</b> را <b>Allow</b> کن. سپس صفحه را رفرش کن و دوباره امتحان کن.</div>
-        <div class="d-flex gap-8">
-          <button class="btn primary flex-1" type="button" id="focusPopManualOpen">باز کردن پنجره</button>
-          <button class="btn ghost" type="button" data-close>بستن</button>
-        </div>
-      `);
-      setTimeout(()=>{
-        const btn=document.getElementById('focusPopManualOpen');
-        if(btn) btn.onclick=()=>{
-          try{
-            const mw=window.open(manualUrl,'masirFocusPop','width=420,height=460,left='+Math.max(40,((window.screen&&screen.availWidth)||window.innerWidth||900)-460)+',top=80,resizable=yes,scrollbars=yes');
-            if(mw){
-              focusPopWin=mw;
-              setTimeout(()=>{ try{ URL.revokeObjectURL(manualUrl); }catch(_){} }, 120000);
-              setTimeout(()=>syncFocusPopWindow(true), 250);
-              try{ closeModal(); }catch(_){}
-              return;
-            }
-          }catch(e){ console.warn('[focus-pop] manual open failed:', e); }
-          toast('هنوز مسدود است. از تنظیمات سایت در Chrome بخش Pop-ups and redirects را Allow کن.');
-        };
-      },0);
-      return;
-    }
-  }catch(e){ console.warn('[focus-pop] manual fallback failed:', e); }
-  toast('مرورگر پنجره را مسدود کرد. در Chrome: آیکن کنار آدرس سایت → Site settings → Pop-ups and redirects = Allow.');
-}
-
-window.addEventListener('message', (e)=>{
-  const d=e.data||{};
-  if(d.__masirFocusPop!==1) return;
-  if(!focusPopWin || e.source!==focusPopWin) return;
-  if(d.type==='ready'){ syncFocusPopWindow(true); return; }
-  if(d.type==='closed'){ focusPopWin=null; return; }
-  if(d.type==='toggle'){
-    if(typeof timerToggle==='function') timerToggle();
-    renderFocusMiniBar(); syncFocusPopWindow(true); return;
-  }
-  if(d.type==='setTests'){
-    focusPopShowTests=!!d.show;
-    try{ localState.setSync('focusPopShowTests', focusPopShowTests?'1':'0'); }catch(err){}
-    syncFocusPopWindow(true); return;
-  }
-  if(d.type==='adjust'){
-    const field=['correct','wrong','blank'].includes(d.field)?d.field:null;
-    const delta = (+d.delta||0) > 0 ? 1 : ((+d.delta||0) < 0 ? -1 : 0);
-    if(field && delta) adjustTrack(field, delta);
-    syncFocusPopWindow(true); return;
-  }
-});
-
 function actIsLive(){
   try{
     if(typeof timerState!=='undefined' && timerState && timerState.isRunning) return true;
@@ -384,7 +108,6 @@ function renderFocusMiniBar(){
     stopBtn.textContent = running ? 'توقف' : 'شروع';
     stopBtn.style.display = (running || hasTime) ? '' : 'none';
   }
-  try{ if(typeof syncFocusPopWindow==='function') syncFocusPopWindow(false); }catch(e){}
 }
 function openFocusMode(){
   const fm=document.getElementById('focusMode');
@@ -404,7 +127,6 @@ function minimizeFocusMode(){
   document.body.classList.remove('focus-open');
   renderFocusMiniBar();
   renderTodayBoard();
-  try{ if(typeof syncFocusPopWindow==='function') syncFocusPopWindow(false); }catch(e){}
 }
 function closeFocusMode(){
   minimizeFocusMode();
@@ -414,7 +136,6 @@ function closeFocusMode(){
     try{localStorage.removeItem('focusActivityContext');}catch(e){console.warn('[activity] Could not clear focus context:',e);}
   }
   renderFocusMiniBar();
-  try{ if(typeof closeFocusPopWindow==='function') closeFocusPopWindow(); }catch(e){}
 }
 function confirmDiscardFocusActivity(){
   openModal(`
@@ -588,8 +309,6 @@ if(_actBoard){
 }
 const _fmClose=document.getElementById('fmClose');
 if(_fmClose) _fmClose.onclick=minimizeFocusMode;
-const _fmPopoutBtn=document.getElementById('fmPopoutBtn');
-if(_fmPopoutBtn) _fmPopoutBtn.onclick=(e)=>{ e.preventDefault(); openFocusPopWindow(); };
 const _fmBackdrop=document.getElementById('fmBackdrop');
 if(_fmBackdrop) _fmBackdrop.onclick=minimizeFocusMode;
 const _fmCancel=document.getElementById('fmCancel');
@@ -625,7 +344,6 @@ if(_focusMiniStop) _focusMiniStop.onclick=(e)=>{
 };
 renderFocusMiniBar();
 setInterval(renderFocusMiniBar,1000);
-setInterval(()=>{ try{ if(focusPopWin && !focusPopWin.closed) syncFocusPopWindow(false); }catch(e){} },1000);
 
 function openQuickStartChooser(){
   const subjects=allSubjectsForSelect().filter(s=>s.name!==EXAM_SUBJECT);
@@ -1362,7 +1080,6 @@ function renderTracker(){
     if(total>0){if(pct<0)pctEl.classList.add('negative');else if(pct>0)pctEl.classList.add('positive');}
   }
   if(typeof updateUnifiedSaveState === 'function'){try{ updateUnifiedSaveState(); }catch(e){}}
-  try{ if(typeof syncFocusPopWindow==='function') syncFocusPopWindow(false); }catch(e){}
 }
 function adjustTrack(field,delta){
   trkCounts[field]=Math.max(0,(trkCounts[field]||0)+delta);
